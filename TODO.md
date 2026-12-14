@@ -73,13 +73,14 @@ non-interactive agent shells; warn (do not fail) when KVM is absent for Android.
 
 ## T-009: Verify builds and runtime
 
-- [ ] Baseline build (defaults) succeeds, Chromium present, no Android/iOS downloads
+- [x] Baseline build (defaults, kits 0) succeeds with no Android/iOS downloads (verified in build log)
 - [ ] `ANDROID_KIT=1` build succeeds; smoke `java/kotlin/gradle/sdkmanager/adb --version`
 - [ ] `IOS_KIT=1` build succeeds; smoke `swiftly list`, `swift --version`
 - [x] `docker compose config --quiet` passes for base, android and ios combos
 - [x] Siblings absent without `--profile`, present with it (`config --services`); `make -n` shows
   profile propagated to `up` and the Ctrl-C trap-down
-- [ ] `opencode mcp list` shows kit MCPs disabled under the merged config (needs stack recreate)
+- [x] `opencode mcp list` in the running stack shows maestro/mobile-mcp/appium-mcp disabled
+- [x] DinD cold start healthy with widened healthcheck; zero dead DinD containers to prune (madrasati kept)
 - [ ] `shellcheck entrypoint.sh` and `git diff --check` pass
 
 ## T-010: Commit and push per phase

@@ -428,3 +428,20 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Prevention:** never name a build arg after a service toggle. Optional sibling services get a Compose **profile**, and the stop command must repeat the same profile (`docker compose --profile android … down --remove-orphans`) — a profile-less `down` leaves them orphaned.
 - **Resources:** https://docs.docker.com/compose/profiles/, https://opencode.ai/docs/config (variables, precedence), https://opencode.ai/docs/mcp-servers (`disabled`).
 - **Related / supersedes:** the iOS kit lesson above.
+
+## 2026-12-14 - A persistent DinD volume makes cold start unbounded; size readiness windows for restore, not for start
+
+- **When / trigger:** default `make run-clean` after the kit/profile fixes — build and `up` succeeded, but `opencode` never started: `dependency docker failed to start … unhealthy`, then the Makefile trap tore the stack (and image) down.
+- **Why it matters:** `dind-data` persists every test/project container ever started in DinD, so daemon cold start restores them all (here: madrasati stack + stale-shim cleanup, ~2 min). A healthcheck sized for an empty daemon (`start_period 30s`, `10×10s`) fails deterministically once the volume is populated.
+- **What to solve:** readiness gates must cover worst-case restore of the persisted volume, and the entrypoint's internal wait must not be shorter than the Compose gate behind it.
+- **Investigation:**
+  1. Build log proved kits off and no sibling services created — the failure was purely DinD health: restore of ~12 persisted containers, 3× "error unmounting container", shim-cleanup `DeadlineExceeded`.
+  2. The three unmount failures self-healed: on next start those containers (madrasati db/proxy/api) came up healthy; `docker ps -a` inside DinD showed **zero** `dead` containers, so pruning had nothing to do.
+  3. Widened `docker` healthcheck to `start_period 90s` / `retries 30` and entrypoint `DIND_WAIT_SECONDS` 60 → 180; cold start then went Healthy and `opencode` started.
+  4. Side finding: `N8N_ENCRYPTION_KEY`/`SEARXNG_SECRET` warnings meant both were absent from `.env`; n8n had been running on the generated key persisted in its `n8n-data` volume config. Pinned that exact value (no rotation) and generated a fresh SearXNG secret.
+- **Root cause:** treating DinD like a stateless service while its state volume accumulates containers; readiness budgets were set for first-ever boot.
+- **Solution:** size healthcheck/start-period and in-entrypoint waits for full-volume restore; keep live project stacks in DinD (restore cost accepted), prune only `dead` containers.
+- **Verification:** cold `up -d` reached DinD Healthy, opencode Healthy, entrypoint logged DinD+gateway ready and `ANDROID_KIT=0 IOS_KIT=0`; `opencode mcp list` showed the three mobile MCPs disabled.
+- **Prevention:** when a daemon's data volume persists, budget readiness for restore-all, and audit `docker ps -a` in DinD periodically; never rotate `N8N_ENCRYPTION_KEY` casually — pin the volume's existing key into `.env` instead.
+- **Resources:** `docker-compose.opencode.yml` (`docker` healthcheck), `entrypoint.sh` (`DIND_WAIT_SECONDS`, `wait_for_dependencies`), `docker-compose.n8n.yml` (`n8n-data` volume).
+- **Related / supersedes:** the `.env` kit-flags lesson above.

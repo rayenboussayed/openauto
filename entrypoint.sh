@@ -6,7 +6,7 @@ CFG="$H/.config/git/config"
 UID_N="$(id -u opencode)"
 GID_N="$(id -g opencode)"
 SSH_HOST_KEYS=(id_ed25519 id_rsa id_ecdsa identity)
-DIND_WAIT_SECONDS="${DIND_WAIT_SECONDS:-60}"
+DIND_WAIT_SECONDS="${DIND_WAIT_SECONDS:-180}"
 MCP_WAIT_SECONDS="${MCP_WAIT_SECONDS:-300}"
 
 log() { printf '[entrypoint] %s\n' "$*" >&2; }

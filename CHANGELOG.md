@@ -94,6 +94,18 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   updated to `name: voicebox_voicebox-net` (optional `external` + `docker network create voicebox_voicebox-net`).
   *(docker-compose.opencode.yml, voicebox-compose.shared.yml, README.md)*
 
+### Fixed
+
+- **DinD cold-start healthcheck window too short for a populated `dind-data` volume.** A default
+  `make run-clean` built fine (kits off, no sibling services created) but DinD was declared unhealthy
+  while restoring persisted containers (~2 min), so `opencode` never started and the trap tore the stack
+  down. Widened the `docker` healthcheck (`start_period 90s`, `retries 30`) and the entrypoint DinD wait
+  (`DIND_WAIT_SECONDS` default 60 → 180). Also pinned the previously unset `N8N_ENCRYPTION_KEY` (value
+  taken unchanged from the `n8n-data` volume config — no rotation) and generated a stable
+  `SEARXNG_SECRET` in `.env`, silencing the interpolation warnings. No dead DinD containers existed to
+  prune; the unmount failures in the log were the now-restored `madrasati-*` containers.
+  *(docker-compose.opencode.yml, entrypoint.sh, .env)*
+
 ### Added
 
 - **Rust toolchain + fast-anything perf loop (free, opt-in, optimize-first).** `Dockerfile` installs rustup
