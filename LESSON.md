@@ -394,3 +394,37 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Prevention:** before creating a scope doc, state the boundary it owns and link it from its parent index; delete it if the boundary disappears.
 - **Resources:** https://agents.md/, https://github.com/todomd/todo.md, https://todo.md.org.ai/, the `find-skills` and `docker-compose-patterns` skills, `AGENTS.md`.
 - **Related / supersedes:** the documentation-claims lesson above.
+
+## 2026-12-14 - iOS cannot be containerised on Linux; split the kit from the platform
+
+- **When / trigger:** adding an `IOS_KIT` + `docker-compose.ios.yml` for a “full iOS dev environment in the container” on an x86_64 Linux host.
+- **Why it matters:** a kit that silently installs Swift-on-Linux while users expect Xcode/Simulator builds wastes days and produces unusable images.
+- **What to solve:** be explicit about which half runs where: Linux client tooling in the image, macOS only in a (separate, experimental) VM or on a real Mac.
+- **Investigation:**
+  1. Read the cloud-environments report: Android fits Docker (+`/dev/kvm`); iOS needs Apple hardware — Xcode/Simulator are macOS-only and the licence allows macOS only on Apple-branded computers (max 2 VMs per Mac).
+  2. Verified with swift.org: Swiftly auto-detection fails on Debian 13 (“Unsupported Linux platform”); forcing `--platform ubuntu24.04` downloads a working 6.4.3 toolchain, but `swift` then needs `gpg` + ncurses/curl/xml/sqlite dev libraries present.
+  3. Verified SDKMAN identifiers by installing: Temurin pins include the build suffix (`21.0.13.1+2-tem`, `17.0.21.1+2-tem`); the short `21.0.13-tem` does not exist.
+  4. Verified dockurr/macos env surface from its `docs/environment.md`: there is no `USERNAME`/`PASSWORD` env (that is dockur/windows); the account is created interactively in the web viewer.
+- **Root cause:** “iOS dev kit” conflates cross-platform client tooling (works on Linux) with the Apple toolchain (macOS-only by licence and by binary format).
+- **Solution:** `IOS_KIT` installs Swiftly/Linux Swift + Maestro/Appium clients only; `docker-compose.ios.yml` adds an experimental, loopback-only dockurr/macos VM wired as a remote executor (`IOS_MAC_HOST`), with the licence warning in README/AGENTS/compose headers.
+- **Verification:** Swiftly forced-platform install downloaded 6.4.3 in a test home; SDKMAN Temurin 21 installed and ran; compose overlays pass `docker compose config --quiet`.
+- **Prevention:** any platform kit must state its hard host constraint (KVM, Apple hardware) in the first screen of docs; never let a “full kit” name imply a toolchain the host OS cannot run.
+- **Resources:** the provided cloud Docker environments report, https://www.swift.org/install/linux/, https://github.com/dockur/macos/blob/master/docs/environment.md, Apple SLA/Xcode licence, SDKMAN (`sdk list java`).
+- **Related / supersedes:** the sibling-container networking lesson above.
+
+## 2026-12-14 - `.env` kit flags do not gate Compose services; profiles do
+
+- **When / trigger:** setting `ANDROID_KIT=0` / `IOS_KIT=0` in `.env` and rerunning the default stack, yet the `android-emulator` and `macos` containers kept running.
+- **Why it matters:** users believe disabling a kit in `.env` stops heavyweight sibling services (emulator VM, macOS VM); it does not, and the confusion recurs whenever a build flag shares a name with an opt-in service.
+- **What to solve:** make the three switches distinct and self-explanatory — build flags (image contents), Compose profiles (service startup), MCP `disabled` (OpenCode connections).
+- **Investigation:**
+  1. `.env` already had `ANDROID_KIT=0`/`IOS_KIT=0`; those variables are Dockerfile **build args** only — with no rebuild, and regardless of service definitions, nothing stops.
+  2. The overlays hardcoded `ANDROID_KIT=1`/`IOS_KIT=1` in the `opencode` service environment and defined the siblings with no `profiles:`, so loading the overlay always started them.
+  3. OpenCode config cannot help: `{env:...}` substitutes only inside strings (not the boolean `disabled`), and `/etc/opencode` system config outranks global/project overrides, so a merged `disabled: true` cannot be flipped per-kit.
+  4. Verified with `docker compose config --services`: with `profiles: ["android"]`/`["ios"]` the siblings are absent without `--profile` even when the overlay files are loaded, and present with it.
+- **Root cause:** one `.env` name was doing triple duty in people's mental model (build, service, MCP) while Compose only reads it for build/interpolation.
+- **Solution:** siblings gated behind `android`/`ios` profiles; Makefile `run-android`/`run-ios` pass `--profile` (including to the Ctrl-C trap-down, via `PROFILE`); hardcoded `*_KIT=1` env removed from overlays; the three kit MCPs merged into the single `opencode.jsonc` as `disabled: true`; the duplicate `opencode.android.jsonc`/`opencode.ios.jsonc` deleted.
+- **Verification:** `docker compose config --services`/`--quiet` pass for base/profile/no-profile combos; `make -n run|run-android|run-ios` shows the profile only where intended; merged JSONC parses with all three servers present and disabled.
+- **Prevention:** never name a build arg after a service toggle. Optional sibling services get a Compose **profile**, and the stop command must repeat the same profile (`docker compose --profile android … down --remove-orphans`) — a profile-less `down` leaves them orphaned.
+- **Resources:** https://docs.docker.com/compose/profiles/, https://opencode.ai/docs/config (variables, precedence), https://opencode.ai/docs/mcp-servers (`disabled`).
+- **Related / supersedes:** the iOS kit lesson above.

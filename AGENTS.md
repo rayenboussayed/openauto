@@ -1449,6 +1449,43 @@ Skills: `playwright-best-practices`, `accessibility`.
 - Security FAQ: https://chromium.googlesource.com/chromium/src/+/main/docs/security/faq.md
 - ChromeDriver: https://chromedriver.chromium.org/
 
+## Native mobile kits (Android / iOS)
+
+Optional build-time kits in the `opencode` image, selected in `.env` and applied with a rebuild
+(`make run-clean`, `make build-android`, `make build-ios`):
+
+| Kit | Default | Installs |
+|---|---|---|
+| `WEB_KIT` | `1` | Chromium suite + mise |
+| `ANDROID_KIT` | `0` | SDKMAN (Temurin 21 default + 17, Kotlin, Gradle, Maven), Android SDK (`/opt/android-sdk`), scrcpy, Maestro, Appium |
+| `IOS_KIT` | `0` | Swiftly + Linux Swift toolchain, Maestro/Appium clients, libimobiledevice helpers; `IOS_WITH_FLUTTER=1` adds Flutter |
+
+Rules:
+
+- Kits are **build args**, never runtime installs. Toggling `ANDROID_KIT`/`IOS_KIT` needs a rebuild;
+  layer order (mise → android → ios) reuses earlier cache. Never enable a kit by default.
+- JVM versions come from SDKMAN (`sdk list java` for identifiers; pins in `JAVA_VERSION` /
+  `JAVA17_VERSION`). Android pins (`ANDROID_API`, `ANDROID_BUILD_TOOLS`, `ANDROID_ABI`,
+  `ANDROID_NDK`) are build args — change `.env`, don't edit the Dockerfile.
+- The Android **emulator is a sibling service** (`docker-compose.android.yml`,
+  `budtmo/docker-android`), never inside `opencode` or DinD. It needs `/dev/kvm` on the Docker
+  host. Reach it as `android-emulator:5555` (`adb connect android-emulator:5555`); ports publish
+  on loopback only — never expose ADB/VNC/Appium beyond loopback.
+- **iOS cannot build or simulate in Linux.** `IOS_KIT` provides Swift-on-Linux and client tools
+  only. `docker-compose.ios.yml` adds an experimental `dockurr/macos` VM: outside Apple's licence
+  off Apple hardware, and Simulator/Xcode are not guaranteed (Apple-silicon-only recent releases,
+  Metal via QEMU). For real iOS work point `IOS_MAC_HOST` at a real Mac and run
+  `scripts/ios-bootstrap.sh` inside it over SSH.
+- Kit MCPs (Maestro, mobile-mcp, Appium) live in the single `opencode.jsonc`, `disabled: true` by default.
+  Enable them there manually (remove the flag) **and** rebuild with the kit on; OpenCode cannot toggle
+  `disabled` from env vars, and the `/etc/opencode` system config outranks project/global overrides.
+- `.env` kit flags are build-time only and never start/stop containers. The `android-emulator` / `macos`
+  sibling services are gated behind the `android` / `ios` Compose profiles (`make run-android`/`run-ios`
+  pass `--profile`); setting `ANDROID_KIT=0`/`IOS_KIT=0` does not stop a sibling that is already running —
+  bring it down with the same profile (`--remove-orphans`), then rebuild to bake the kit out.
+
+Skills: `android-development`, `ios-swift-development` (installed globally).
+
 ## Programmatic video (fframes) — Rust, Skia GPU, ffmpeg
 
 `fframes` (https://github.com/dmtrKovalenko/fframes) is a Rust library + CLI for rendering video

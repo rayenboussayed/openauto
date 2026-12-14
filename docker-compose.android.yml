@@ -1,0 +1,60 @@
+# Android dev kit overlay. Loaded on top of docker-compose.opencode.yml:
+#   make run-android
+#   # or: docker compose --profile android -f docker-compose.opencode.yml -f docker-compose.android.yml up
+#
+# The android-emulator sibling is gated behind the `android` Compose profile:
+# merely loading this file (or ANDROID_KIT=1 in .env, a build-time-only flag)
+# never starts it. The Maestro/mobile-mcp/Appium MCPs live disabled in the
+# single opencode.jsonc; enable them there manually when the kit is built in.
+#
+# Adds the ANDROID_KIT toolchain to the opencode image (SDKMAN + Android SDK +
+# Maestro/Appium) and a sibling budtmo/docker-android emulator service. The
+# emulator needs /dev/kvm on the HOST (ls -l /dev/kvm; kvm-ok). It is a sibling
+# service, never inside the opencode or DinD containers: agent shells reach it
+# over the Compose network as android-emulator:5555 (ADB).
+# Security: ADB/VNC/Appium ports publish on loopback ONLY. Never bind them wider.
+name: opencode-docker
+
+services:
+  opencode:
+    build:
+      args:
+        ANDROID_KIT: "${ANDROID_KIT:-1}"
+    environment:
+      - ANDROID_SERIAL=android-emulator:5555
+    volumes:
+      - gradle-cache:/home/opencode/.gradle
+
+  android-emulator:
+    profiles: ["android"]
+    image: ${EMULATOR_IMAGE:-budtmo/docker-android:emulator_14.0}
+    container_name: opencode-android-emulator
+    devices:
+      - /dev/kvm:/dev/kvm
+    environment:
+      - EMULATOR_DEVICE=${ANDROID_EMULATOR_DEVICE:-Samsung Galaxy S10}
+      - WEB_VNC=true
+      - APPIUM=true
+      - VNC_PASSWORD=${ANDROID_VNC_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${ANDROID_VNC_PORT:-6080}:6080"
+      - "127.0.0.1:${ANDROID_ADB_PORT:-5555}:5555"
+      - "127.0.0.1:${ANDROID_APPIUM_PORT:-4723}:4723"
+    volumes:
+      - emulator-video:/tmp/video
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qx 1 /home/androidusr/device_status 2>/dev/null || cat device_status 2>/dev/null | grep -qx ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    mem_limit: 6g
+    cpus: 4
+    restart: no
+    depends_on:
+      opencode:
+        condition: service_started
+
+volumes:
+  gradle-cache:
+  emulator-video:

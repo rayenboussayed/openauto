@@ -64,6 +64,21 @@ services:
           PIP_PACKAGES,
           SKILLS_REF,
           FAST_ANYTHING_VERSION,
+          WEB_KIT,
+          ANDROID_KIT,
+          IOS_KIT,
+          MISE_VERSION,
+          JAVA_VERSION,
+          JAVA17_VERSION,
+          ANDROID_API,
+          ANDROID_BUILD_TOOLS,
+          ANDROID_ABI,
+          ANDROID_SYSTEM_IMAGE,
+          ANDROID_NDK,
+          ANDROID_CMDLINE_TOOLS_URL,
+          SWIFT_VERSION,
+          IOS_WITH_FLUTTER,
+          FLUTTER_VERSION,
         ]
     environment:
       - HOST_HOME=${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}
@@ -76,6 +91,9 @@ services:
       - SSH_PRIVATE_KEY=${SSH_PRIVATE_KEY:-}
       - SSH_AUTH_SOCK=/home/opencode/.ssh/agent/agent.sock
       - MCP_GATEWAY_URL=http://mcp-gateway:8080/mcp
+      - WEB_KIT=${WEB_KIT:-1}
+      - ANDROID_KIT=${ANDROID_KIT:-0}
+      - IOS_KIT=${IOS_KIT:-0}
       - OPENCODE_BROWSER_PORT=${OPENCODE_BROWSER_PORT:-31100}
       - DOCKER_HOST=tcp://docker:2375
       - EXA_API_KEY=${EXA_API_KEY:-}

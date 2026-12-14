@@ -1,0 +1,61 @@
+# iOS dev kit overlay (EXPERIMENTAL). Loaded on top of docker-compose.opencode.yml:
+#   make run-ios
+#   # or: docker compose --profile ios -f docker-compose.opencode.yml -f docker-compose.ios.yml up
+#
+# The macos sibling is gated behind the `ios` Compose profile: merely loading
+# this file (or IOS_KIT=1 in .env, a build-time-only flag) never starts it.
+# The Maestro/mobile-mcp/Appium MCPs live disabled in the single
+# opencode.jsonc; enable them there manually when the kit is built in.
+#
+# ⚠ LICENCE + CAPABILITY WARNING: Apple's macOS/Xcode licence permits macOS only on
+# Apple-branded hardware. dockurr/macos (QEMU/KVM) reproducing macOS on this
+# x86_64 host is outside that licence and is provided for local experimentation
+# only — see README "iOS kit" and LESSON.md. Recent macOS/Xcode are Apple-silicon
+# only, and the iOS Simulator needs Metal/GPU behaviour that QEMU may not provide,
+# so Xcode/Simulator availability inside the VM is NOT guaranteed.
+#
+# Architecture: IOS_KIT in the Linux opencode image is the remote-executor client
+# (Swiftly/Swift-on-Linux, Maestro/Appium clients, SSH/rsync). The `macos` service
+# is dockurr/macos (KVM, web viewer 8006, VNC 5900, SSH 50922->10022). Drive it
+# over SSH from opencode (IOS_MAC_HOST=macos); run scripts/ios-bootstrap.sh over
+# SSH once inside to install Homebrew/Xcode tooling. See README deployment notes.
+name: opencode-docker
+
+services:
+  opencode:
+    build:
+      args:
+        IOS_KIT: "${IOS_KIT:-1}"
+    environment:
+      - IOS_MAC_HOST=macos
+      - IOS_MAC_SSH_PORT=10022
+      - IOS_MAC_USER=${IOS_MAC_USER:-user}
+
+  macos:
+    profiles: ["ios"]
+    image: dockurr/macos:latest
+    container_name: opencode-macos
+    environment:
+      VERSION: "${MACOS_VERSION:-14}"
+      RAM_SIZE: "${MACOS_RAM_SIZE:-8G}"
+      CPU_CORES: "${MACOS_CPU_CORES:-4}"
+      DISK_SIZE: "${MACOS_DISK_SIZE:-100G}"
+      # No USERNAME/PASSWORD env in dockurr/macos: create the account interactively
+      # via the web viewer on first boot, then enable Remote Login (SSH).
+    devices:
+      - /dev/kvm:/dev/kvm
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:${MACOS_WEB_PORT:-8006}:8006"
+      - "127.0.0.1:${MACOS_VNC_PORT:-5900}:5900"
+      - "127.0.0.1:${MACOS_SSH_PORT:-50922}:10022"
+    volumes:
+      - macos-data:/storage
+    mem_limit: 12g
+    stop_grace_period: 2m
+    restart: no
+
+volumes:
+  macos-data:

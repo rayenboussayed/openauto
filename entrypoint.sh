@@ -162,6 +162,27 @@ configure_git() {
   if [ -n "${GIT_SIGNING_KEY:-}" ]; then configure_signing; fi
 }
 
+activate_kits() {
+  # Kit tooling is baked at build time (WEB_KIT/ANDROID_KIT/IOS_KIT build args);
+  # the runtime env mirrors them for reporting. Missing binaries warn, never fail.
+  log "kits: WEB_KIT=${WEB_KIT:-1} ANDROID_KIT=${ANDROID_KIT:-0} IOS_KIT=${IOS_KIT:-0}"
+  if [ "${ANDROID_KIT:-0}" = "1" ]; then
+    if command -v adb >/dev/null 2>&1 && command -v sdkmanager >/dev/null 2>&1; then
+      log "android kit ready (adb $(adb --version 2>/dev/null | head -1 | awk '{print $NF}'))"
+    else
+      log "WARNING: ANDROID_KIT=1 but adb/sdkmanager not found - rebuild with ANDROID_KIT=1"
+    fi
+    [ -e /dev/kvm ] || log "hint: no /dev/kvm in this container (expected); the android-emulator sibling service needs /dev/kvm on the Docker HOST"
+  fi
+  if [ "${IOS_KIT:-0}" = "1" ]; then
+    if [ -x "$HOME/.local/share/swiftly/bin/swiftly" ]; then
+      log "ios kit ready (swiftly; macos host: ${IOS_MAC_HOST:-unset})"
+    else
+      log "WARNING: IOS_KIT=1 but swiftly not found - rebuild with IOS_KIT=1"
+    fi
+  fi
+}
+
 mcp_health_url() {
   local url="${MCP_GATEWAY_URL:-}"
   [ -n "$url" ] || return 1
@@ -268,6 +289,7 @@ fi
 export HOME="$H"
 start_ssh_agent
 configure_git
+activate_kits
 # Fallback: ensure AGENTS.md is injected even if the root branch didn't seed it.
 if [ ! -s "$H/.config/opencode/AGENTS.md" ] && [ -s /etc/opencode/AGENTS.md ]; then
   mkdir -p "$H/.config/opencode"

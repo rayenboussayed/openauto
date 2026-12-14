@@ -270,6 +270,9 @@ pull, then rebuilds the local image.
 | `make pull` | `git pull --ff-only`, then `docker compose $COMPOSE pull` |
 | `make run` | pull, then `docker compose $COMPOSE up` |
 | `make run-clean` | pull, build, then `… up` |
+| `make run-android` | pull, then `docker compose --profile android -f docker-compose.opencode.yml -f docker-compose.android.yml up` (Android kit + emulator) |
+| `make run-ios` | pull, then `docker compose --profile ios -f docker-compose.opencode.yml -f docker-compose.ios.yml up` (experimental macOS-in-Docker) |
+| `make build-android` / `make build-ios` | build the opencode image with the respective kit enabled |
 | `make build` | `… build --pull --no-cache` |
 | `make down` | `… down --remove-orphans` |
 | `make clean` | `… down --rmi local --remove-orphans` |
@@ -307,6 +310,14 @@ which is ignored and is never passed to OpenCode.
 | `NPM_PACKAGES`, `PIP_PACKAGES` | Build: extra global tools |
 | `PACKAGES` | Build: replaces the default Debian package list |
 | `FAST_ANYTHING_VERSION` | Build: `fast-anything` npm pin (default `latest`); `FAST_ANYTHING_DISABLE=1` at runtime bypasses any enabled port |
+| `WEB_KIT` | Build: `1` (default) installs the Chromium suite + mise; `0` skips Chromium for a smaller/faster image |
+| `ANDROID_KIT` | Build: `1` installs SDKMAN (Java/Kotlin/Gradle/Maven), the Android SDK, scrcpy, Maestro and Appium (default `0`) |
+| `IOS_KIT` | Build: `1` installs Swiftly + Linux Swift and iOS client helpers (default `0`); never includes Xcode/Simulator — see "Dev kits" below |
+| `JAVA_VERSION`, `JAVA17_VERSION` | Build (Android kit): SDKMAN Java identifiers (`sdk list java`); default Temurin 21 + 17 |
+| `ANDROID_API`, `ANDROID_BUILD_TOOLS`, `ANDROID_ABI`, `ANDROID_SYSTEM_IMAGE`, `ANDROID_NDK` | Build (Android kit): SDK pins; `ANDROID_NDK` empty = skip the multi-GB NDK |
+| `SWIFT_VERSION`, `IOS_WITH_FLUTTER`, `FLUTTER_VERSION` | Build (iOS kit): Swiftly selector (default `latest`) and optional Flutter SDK clone |
+| `EMULATOR_IMAGE`, `ANDROID_EMULATOR_DEVICE` | Android overlay (`docker-compose.android.yml`): emulator image/device |
+| `MACOS_VERSION`, `MACOS_RAM_SIZE`, `MACOS_CPU_CORES`, `MACOS_DISK_SIZE` | iOS overlay (`docker-compose.ios.yml`): dockurr/macos sizing (experimental) |
 
 After editing `.env`, recreate the containers (`make run`, or `docker compose $COMPOSE down` + `up`) — `.env` is read only at start.
 
@@ -424,7 +435,10 @@ This works when `OPENCODE_PASSWORD` is fixed in `.env`; with the default generat
 | Rust toolchain (stable via rustup: `cargo`, `rustc`, `rustfmt`, `clippy`) | `https://rust-lang.org/tools/install/` (free, MIT/Apache-2.0) |
 | `fast-anything` CLI (`@el4cteo/fast-anything`, free MIT/Apache-2.0) | `npm install -g @el4cteo/fast-anything@latest` + `fast-anything doctor` smoke test |
 | Docker CLI + `buildx`/`compose` plugins | static binary copied from `docker:cli` at build time |
-| Chromium suite + `chromedriver` | Debian (`apt`): `chromium`, `chromium-driver`, `chromium-sandbox`, `chromium-shell`, `chromium-headless-shell`, `chromium-l10n`, fonts and Mesa |
+| Chromium suite + `chromedriver` (web kit, default on) | Debian (`apt`): `chromium`, `chromium-driver`, `chromium-sandbox`, `chromium-shell`, `chromium-headless-shell`, `chromium-l10n`, fonts and Mesa |
+| mise version manager (any kit on) | `https://mise.run` → `/usr/local/bin/mise`; activate with `eval "$(mise activate bash)"` |
+| Android kit (opt-in): SDKMAN Java/Kotlin/Gradle/Maven, Android SDK, scrcpy, Maestro, Appium | SDKMAN + `sdkmanager` (cmdline-tools 14742923) + apt/npm; emulator runs as sibling service, see below |
+| iOS kit (opt-in): Swiftly + Linux Swift, Maestro/Appium clients | swift.org (Ubuntu 24.04 toolchain forced on Debian 13); **no Xcode/Simulator** — see below |
 | Python 3 + pip + venv (+ `python3-dev` headers for PyO3 ports) | Debian (`apt`) |
 | C/C++ build tools (`build-essential`, `pkg-config`) + `ca-certificates` | Debian (`apt`, hard deps so a `PACKAGES=` override can't drop the compiler) |
 | FFmpeg + `ffprobe`/`ffplay` | Debian (`apt`) |
@@ -432,6 +446,55 @@ This works when `OPENCODE_PASSWORD` is fixed in `.env`; with the default generat
 
 Exact versions follow the floating base-image tag and Debian release at build time, except `fast-anything` which is pinned via `FAST_ANYTHING_VERSION` (default `latest`). That's the whole install: one
 `apt-get install` line (+ compiler hard deps), rustup stable, npm/pip upgraded to latest, and npm installs for OpenCode + fast-anything.
+
+### Dev kits: web, Android, iOS
+
+Kits are **build-time** (`WEB_KIT`/`ANDROID_KIT`/`IOS_KIT` in `.env`, then `make run-clean` or
+`make build-android`/`build-ios`). Defaults (`WEB_KIT=1`, others `0`) keep today's fast build:
+kit-off layers download nothing. Enabling a later kit reuses the cache of earlier layers.
+
+- **Web kit** (`WEB_KIT=1`, default): the Chromium suite above + mise. `WEB_KIT=0` drops Chromium
+  (the agent's own browser automation via Browse/Playwright is unaffected).
+- **Android kit** (`ANDROID_KIT=1`): SDKMAN-managed Temurin 21 (default) + 17, Kotlin, Gradle and
+  Maven (`sdk install …`, versions pinned by `JAVA_VERSION`/`JAVA17_VERSION`); Android SDK at
+  `/opt/android-sdk` (`platform-tools`, `platforms;android-$ANDROID_API`,
+  `build-tools;$ANDROID_BUILD_TOOLS`, `emulator`, a google_apis system image, cmake; licenses
+  pre-accepted); `scrcpy`, Maestro CLI and Appium (+ UiAutomator2 driver). `JAVA_HOME`,
+  `ANDROID_HOME` and all bin dirs are on `PATH` for non-interactive agent shells; Gradle's cache
+  lives in the `gradle-cache` volume from the Android overlay.
+  `make run-android` adds the `android-emulator` sibling service
+  (`budtmo/docker-android`, noVNC/Appium/ADB on loopback-only ports `6080`/`4723`/`5555`),
+  gated behind the `android` Compose profile - loading the overlay file alone never starts it.
+  It needs **`/dev/kvm` on the Docker host** (`ls -l /dev/kvm`, `kvm-ok`) — from a workspace shell:
+  `adb connect android-emulator:5555`. Without host KVM, use build-only mode and tunnel a
+  laptop emulator over SSH/Tailscale (`adb` reverse-forward on port 5037) as described in
+  architecture notes in `AGENTS.md`.
+- **iOS kit** (`IOS_KIT=1`): Swiftly (the swift.org version manager) with a Linux Swift toolchain
+  (`swiftly install $SWIFT_VERSION`, `.swift-version` aware), Maestro/Appium clients and
+  `libimobiledevice` helpers, plus optional Flutter (`IOS_WITH_FLUTTER=1`). **This cannot build
+  or run iOS apps**: Xcode, the iOS SDK and the Simulator are macOS-only, and Apple's licence
+  restricts macOS/Xcode to Apple-branded hardware. Swift-on-Linux compiles Linux Swift packages
+  only — no UIKit/SwiftUI, no signing.
+  `make run-ios` additionally starts an **experimental** `dockurr/macos` VM container (KVM,
+  web viewer on loopback `8006`, VNC `5900`, SSH `50922`) as the remote Mac the Linux side
+  drives over SSH (`IOS_MAC_HOST=macos`). On non-Apple hardware this is outside Apple's licence,
+  recent macOS/Xcode are Apple-silicon-only, and the Simulator needs Metal behaviour QEMU may
+  not provide — treat it as a disposable experiment, not a supported build service. For real iOS
+  work, point `IOS_MAC_HOST` at a real Mac (or Tart/EC2-Mac fleet) and run
+  `scripts/ios-bootstrap.sh` over SSH inside it.
+
+The Maestro, mobile-mcp and Appium MCP servers live in the single `opencode.jsonc`, `disabled: true` by
+default (the kit binaries are not in a kits-off image). To use them: remove `"disabled": true`, set
+`ANDROID_KIT=1` and/or `IOS_KIT=1` in `.env`, and rebuild (`make build-android`/`build-ios`).
+
+Kit enablement is three independent switches, and `.env` alone controls none of the running containers:
+the build flags above decide what is **baked into the image** (rebuild to change); the `android`/`ios`
+Compose profiles decide whether the **sibling services** start (`make run-android`/`run-ios` pass them);
+the MCP entries above decide whether OpenCode **connects** to the kit tools. Setting `ANDROID_KIT=0` /
+`IOS_KIT=0` and rerunning plain `make run` therefore does not stop an emulator/macOS container that is
+already up - bring it down with the same profile
+(`docker compose --profile android -f docker-compose.opencode.yml -f docker-compose.android.yml down --remove-orphans`)
+and rebuild to bake the kit out.
 
 ### About node-caged
 

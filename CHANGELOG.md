@@ -33,6 +33,16 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   code projects. *(AGENTS.md, LESSON.md, README.md)*
 - **`TODO.md` working plan.** Added a global rule that agents create a titled, described task/subtask list before
   non-trivial work, keep its statuses current, and delete it when no open or blocked items remain. *(AGENTS.md)*
+- **Optional native mobile dev kits.** `WEB_KIT` (default 1, Chromium + mise), `ANDROID_KIT` (SDKMAN
+  Java/Kotlin/Gradle/Maven, Android SDK, scrcpy, Maestro, Appium) and `IOS_KIT` (Swiftly + Linux Swift,
+  iOS client helpers, optional Flutter) are build-time layers in the Dockerfile, selected in `.env`.
+  New `docker-compose.android.yml` (budtmo emulator sibling service behind the `android` Compose profile,
+  `/dev/kvm`, loopback ports) and experimental `docker-compose.ios.yml` (dockurr/macos VM behind the `ios`
+  profile + remote-executor wiring), the Maestro/mobile-mcp/Appium MCP servers in `opencode.jsonc`
+  (`disabled: true` by default), `make run-android`/`run-ios`/`build-android`/`build-ios`
+  targets, and `scripts/ios-bootstrap.sh`. Kit-off layers download nothing, so the default build stays fast.
+  *(Dockerfile, docker-compose.opencode.yml, docker-compose.android.yml, docker-compose.ios.yml,
+  opencode.jsonc, Makefile, entrypoint.sh, AGENTS.md, README.md)*
 
 ### Changed
 
