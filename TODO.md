@@ -81,6 +81,8 @@ non-interactive agent shells; warn (do not fail) when KVM is absent for Android.
   profile propagated to `up` and the Ctrl-C trap-down
 - [x] `opencode mcp list` in the running stack shows maestro/mobile-mcp/appium-mcp disabled
 - [x] DinD cold start healthy with widened healthcheck; zero dead DinD containers to prune (madrasati kept)
+- [x] Dec 15 recurrence root-caused (DinD-internal subnet collision blackholing TCP); networks pinned to
+  `10.200/10.201`, entrypoint probe switched to `/_ping`; two cold down/up cycles verified
 - [ ] `shellcheck entrypoint.sh` and `git diff --check` pass
 
 ## T-010: Commit and push per phase

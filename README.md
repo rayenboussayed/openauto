@@ -581,6 +581,11 @@ still host-level access, so this is a separation of concerns, not a new security
 - The `docker` service uses `docker:dind` with TLS disabled on an internal-only network (`docker-net`) that the
   gateway's spawned containers are not attached to by default (host-socket access could join it explicitly). Its
   daemon port `2375` is never published to your host.
+- Compose networks pin subnets **outside** Docker's default `172.16.0.0/12` allocation pool (`docker-net`
+  `10.200.0.0/16`, default `10.201.0.0/16`). Containers restored inside DinD allocate their own bridges from that
+  pool — if a host network lands on the same subnet as an internal one (e.g. `iradable-net` `172.18.0.0/16`),
+  DinD's nested dockerd installs anti-spoofing raw drop rules for its bridge that also match host-network IPs
+  (`172.18.0.2`), silently blackholing opencode↔DinD traffic while ARP and gateway pings still work.
 - The agent's `docker` CLI is a static binary copied from `docker:cli` at build time, with the `buildx` and `compose`
   plugins. `DOCKER_HOST` is set by Compose and stripped from the background skills refresh.
 - Images and containers you build live in the `dind-data` volume and survive restarts and `make clean`; only `down -v`
@@ -591,9 +596,9 @@ still host-level access, so this is a separation of concerns, not a new security
   address".
 - DinD is privileged and effectively host-root-equivalent. It does not run under rootless Docker or Docker Desktop
   Enhanced Container Isolation, and large published ranges slow Desktop startups.
-- A healthcheck (`docker info`) gates startup, and the entrypoint re-checks the daemon over `DOCKER_HOST` before
-  launching OpenCode, so `docker` works on the agent's first call even if the daemon restarted in between. The wait
-  defaults to 60 seconds (`DIND_WAIT_SECONDS`).
+- A healthcheck (`docker info`) gates startup, and the entrypoint re-checks the daemon over `DOCKER_HOST`
+  (`GET /_ping`, last probe error logged on failure) before launching OpenCode, so `docker` works on the agent's
+  first call even if the daemon restarted in between. The wait defaults to 180 seconds (`DIND_WAIT_SECONDS`).
 
 ## Design decisions & rationale
 

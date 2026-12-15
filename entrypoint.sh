@@ -205,11 +205,26 @@ wait_for_service() {
   log "$label ready"
 }
 
+# Cheap DinD probe: GET /_ping instead of `docker info` (which enumerates all
+# containers/images and can exceed a short timeout while DinD is restoring
+# persisted containers). Remembers the last error for the failure hint.
+DIND_PROBE_ERR=""
+dind_ready() {
+  local hp="${DOCKER_HOST#tcp://}" err
+  [ "$hp" != "$DOCKER_HOST" ] && [ -n "$hp" ] || return 1
+  if err=$(curl -fsS --noproxy '*' --connect-timeout 3 --max-time 15 "http://${hp}/_ping" 2>&1 >/dev/null); then
+    DIND_PROBE_ERR=""
+    return 0
+  fi
+  DIND_PROBE_ERR="$err"
+  return 1
+}
+
 wait_for_dependencies() {
   local health_url
   if [ -n "${DOCKER_HOST:-}" ]; then
-    if ! wait_for_service "DinD at $DOCKER_HOST" "$DIND_WAIT_SECONDS" timeout -k 2 5 docker info; then
-      log "hint: check the docker service logs and DOCKER_HOST=$DOCKER_HOST"
+    if ! wait_for_service "DinD at $DOCKER_HOST" "$DIND_WAIT_SECONDS" dind_ready; then
+      log "hint: check the docker service logs and DOCKER_HOST=$DOCKER_HOST (last probe error: ${DIND_PROBE_ERR:-none})"
       return 1
     fi
   else
@@ -217,7 +232,7 @@ wait_for_dependencies() {
   fi
   if health_url="$(mcp_health_url)"; then
     if ! wait_for_service "MCP gateway at $health_url" "$MCP_WAIT_SECONDS" \
-      curl --noproxy '*' -fsS --connect-timeout 2 --max-time 5 -o /dev/null "$health_url"; then
+      curl --noproxy '*' -fsS --connect-timeout 3 --max-time 15 -o /dev/null "$health_url"; then
       log "hint: check the mcp-gateway service logs and $health_url"
       return 1
     fi

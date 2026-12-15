@@ -71,6 +71,11 @@ DinD cannot reach the host's `127.0.0.1`-published ports.
   installed alongside the CLI.
 - DinD state persists in the `dind-data` volume: images and containers you build survive restarts and `make clean`;
   only `down -v` removes them.
+- Compose networks pin subnets outside Docker's default `172.16.0.0/12` pool (`docker-net` `10.200.0.0/16`,
+  default `10.201.0.0/16`). DinD-internal projects allocate bridges from that pool; a collision (e.g. internal
+  `iradable-net` `172.18.0.0/16` vs host `docker-net` `172.18.0.0/16`) makes DinD's nested dockerd drop
+  host-network traffic to DinD (raw anti-spoof rules) — TCP to `docker:2375` blackholes while ARP/gateway work.
+  Do not unpin these subnets.
 - **Port publishing.** An inner `docker run -p HOST:CONTAINER ...` publishes on the DinD container. Ports
   `31000–31099` are forwarded from `127.0.0.1` on the host automatically:
   use `-p 31000:80`, then open `http://localhost:31000` on the host. `docker run -P` uses that same constrained

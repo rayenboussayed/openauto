@@ -152,8 +152,21 @@ volumes:
   dind-data:
 
 networks:
+  # Subnets pinned OUTSIDE Docker's default 172.16.0.0/12 allocation pool.
+  # Containers restored inside DinD (madrasati, iradable, ...) allocate their
+  # bridges from that pool; if a host network lands on the same subnet (e.g.
+  # 172.18.0.0/16), DinD's nested dockerd installs anti-spoof raw drop rules
+  # for its internal bridge that also match host-network IPs (172.18.0.2),
+  # blackholing opencode <-> DinD traffic while ARP/gateway still work.
+  default:
+    ipam:
+      config:
+        - subnet: 10.201.0.0/16
   docker-net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 10.200.0.0/16
   # voicebox-net:
   #   name: voicebox_voicebox-net
   #   external: true

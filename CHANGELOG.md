@@ -105,6 +105,17 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   `SEARXNG_SECRET` in `.env`, silencing the interpolation warnings. No dead DinD containers existed to
   prune; the unmount failures in the log were the now-restored `madrasati-*` containers.
   *(docker-compose.opencode.yml, entrypoint.sh, .env)*
+- **DinD subnet collision blackholed opencode↔DinD traffic (root cause of the Dec 15 cold-start failure).**
+  The widened healthcheck passed and DinD reported Healthy, but the entrypoint's `docker info` probe over TCP
+  timed out for a full 180s — warm restarts failed too. Cause: host `docker-net` had been reallocated
+  `172.18.0.0/16`, identical to the DinD-internal `iradable-net`; DinD's nested dockerd installs raw-table
+  anti-spoof drops (`ip daddr 172.18.0.2 iifname != "br-…" drop`, 557 packets) that matched the host-assigned
+  DinD IP, so ARP and gateway pings worked while TCP to `:2375` vanished. Fixes: pin both Compose networks
+  outside the default `172.16.0.0/12` pool (`docker-net` `10.200.0.0/16`, default `10.201.0.0/16`) so nested
+  allocations can never collide; entrypoint DinD probe now uses cheap `GET /_ping` (15s cap) and logs the last
+  probe error instead of discarding it. Verified with two cold down/up cycles: DinD Healthy, entrypoint ready,
+  opencode Healthy, peer TCP `docker info` instant, mobile MCPs still disabled.
+  *(docker-compose.opencode.yml, entrypoint.sh, README.md)*
 
 ### Added
 
