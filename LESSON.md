@@ -8,6 +8,70 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 > Learner-facing eLearning lessons use the LESSON.md format at https://lesson.md/LESSON.md.
 > Engineering lessons use the template in `AGENTS.md` under “Lesson entry template”.
 
+## 2026-12-17 - A scanner's exit code is the gate, not "not 2"
+
+- **When / trigger:** Wiring `unslop-anything` and `safe-anything` as quality gates.
+- **Why it matters:** Both tools use a third exit code for "I could not check": unslop exits `1` when there are no
+  supported files or a read error, and safe-anything exits `2` when the scan did not finish (OSV.dev unreachable, an
+  unreadable file). A naive gate like `rc != 2` would pass exactly the case where nothing was checked.
+- **What to solve:** Make the gate accept only exit `0`, and make the instructions say so.
+- **Investigation:**
+  1. Ran `unslop-anything detect --list-rules` and read `docs/detector.md`: `0` clean, `2` findings, `1` error or no
+     supported files.
+  2. Ran `safe-anything --help` and the README: `0` clean, `1` finding at/above `--fail-on`, `2` scan incomplete.
+  3. Scanned this repo offline: 32 findings, then 26 after fixes; a path with no supported files returns 1.
+- **Root cause:** Both tools reserve a non-zero code for "incomplete", which is easy to mistake for a pass when a
+  wrapper only treats one specific code as failure.
+- **Solution:** `AGENTS.md` states "only exit 0 is a pass" for each gate and that exit 1 (unslop) / exit 2 (safe) is
+  reported as "not checked", never "clean".
+- **Verification:** Fixture runs: slop HTML exits 2, clean HTML exits 0, an unsupported path exits 1.
+- **Prevention:** Whenever a tool gets a third exit code, write the exact mapping into the quality-gate rule and test
+  the "nothing scanned" case, not only the happy and failing ones.
+- **Resources:** https://github.com/erkamyaman/unslop-anything/blob/main/docs/detector.md, `safe-anything --help`.
+- **Related / supersedes:** none.
+
+## 2026-12-17 - Security scanners flag security documentation
+
+- **When / trigger:** `safe-anything` reported 21 high `agent.sensitive-file-access` and 3 medium
+  `agent.prompt-injection` findings in `AGENTS.md` after the first scan.
+- **Why it matters:** The flagged lines are the rules that *forbid* reading private keys and the description of how
+  public SSH files are staged. Deleting the guidance to get a green scan would make the environment less safe, not
+  more.
+- **What to solve:** Separate real findings from pattern matches on prose, without weakening the rules.
+- **Investigation:**
+  1. Read each hit in context: every one is documentation (`~/.ssh` hygiene, "Never cat private keys", the signing
+     setup description), not an instruction to read credentials.
+  2. Compared with the 6 `config.remote-script` hits: those pointed at real `curl | sh` installs.
+  3. Fixed the real ones (pinned checksums / package manager) and saved only the reviewed false positives to
+     `.safe-anything-baseline.json`.
+- **Root cause:** Pattern scanners match words, not intent, and agent-instruction files are prose about exactly the
+  dangerous topics the rules look for.
+- **Solution:** Baseline the documentation hits with a recorded reason; keep the rules active for new lines.
+- **Verification:** Re-scan after the baseline shows no open findings; the baseline diff contains only those lines.
+- **Prevention:** Never edit security guidance to satisfy a scanner. Triage first, baseline with consent, and review
+  baseline changes like code.
+- **Resources:** `safe-anything` finding output (`Fix:` text), `.safe-anything-baseline.json`.
+- **Related / supersedes:** none.
+
+## 2026-12-17 - An agent hook that only exists in another harness
+
+- **When / trigger:** Documenting `unslop-anything hook` as an always-on check.
+- **Why it matters:** The hook writes to `~/.claude/settings.json` and only Claude Code runs it; assuming it works in
+  OpenCode would leave the UI gate silently unenforced.
+- **What to solve:** The strongest enforcement OpenCode actually has.
+- **Investigation:**
+  1. Read `safe-anything`/`unslop-anything` docs: `hook` is described for Claude Code, `--project` writes
+     `.claude/settings.json`.
+  2. Checked OpenCode's capabilities: no post-edit hook mechanism; MCP servers and AGENTS.md are the available levers.
+- **Root cause:** Harness-specific tooling documented as if it were universal.
+- **Solution:** Enforce the gate through `AGENTS.md` instructions, the always-on `safe-anything` MCP tools, and CI;
+  document the hook as Claude-only.
+- **Verification:** `opencode mcp list` shows the safe-anything server; the CI workflow runs the detector.
+- **Prevention:** Before adopting a tool's automation feature, verify the current harness supports it, and record the
+  fallback.
+- **Resources:** https://github.com/erkamyaman/unslop-anything, https://github.com/erkamyaman/safe-anything.
+- **Related / supersedes:** none.
+
 ## 2026-12-12 - Probe readiness from the client that will use the service
 
 - **When / trigger:** OpenCode could start before the MCP gateway and DinD were actually usable, and a

@@ -13,7 +13,15 @@ ARG SKILLS_REF=main
 # Optional dev kits. Defaults keep the fast base build: web (Chromium) on, mobile kits off.
 # Enable with e.g. ANDROID_KIT=1 IOS_KIT=1 in .env (see .env.example).
 ARG WEB_KIT=1 ANDROID_KIT=0 IOS_KIT=0
-ARG MISE_VERSION=
+# Pinned installers: every remote install below verifies a checksum instead of
+# piping a downloaded script into a shell. Refresh a pin only together with the
+# version it belongs to:
+#   SDKMAN:     curl -fsSL https://github.com/sdkman/sdkman-cli/releases/download/<ver>/sdkman-cli-<ver>.zip | sha256sum
+#   Maestro:    curl -fsSL https://get.maestro.mobile.dev | sha256sum
+ARG MISE_VERSION=2026.12.7
+ARG SDKMAN_VERSION=5.24.1 \
+    SDKMAN_ZIP_SHA256=4f81e288a7fa11708546253a8f551a4612b4444816360e7494831b7d370ac18c \
+    MAESTRO_INSTALL_SHA256=40115b628eb491f29d02275bc7e3db5334024ba4fdff7210a334fd3cf4a8f306
 ARG JAVA_VERSION=21.0.13.1+2-tem JAVA17_VERSION=17.0.21.1+2-tem ANDROID_API=36 ANDROID_BUILD_TOOLS=36.0.0 \
     ANDROID_ABI=x86_64 ANDROID_SYSTEM_IMAGE=google_apis ANDROID_NDK=
 ARG ANDROID_CMDLINE_TOOLS_URL=https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
@@ -38,7 +46,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component rustfmt,clippy \
+RUN curl --proto '=https' --tlsv1.2 -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init -o /tmp/rustup-init \
+  && curl --proto '=https' --tlsv1.2 -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256 -o /tmp/rustup-init.sha256 \
+  && cd /tmp && sha256sum -c rustup-init.sha256 \
+  && chmod +x rustup-init && ./rustup-init -y --no-modify-path --profile minimal --component rustfmt,clippy \
+  && rm -f /tmp/rustup-init /tmp/rustup-init.sha256 \
   && rm -rf "${RUSTUP_HOME}/toolchains/stable-*/share/doc"
 
 RUN cargo install --locked cargo-fframes \
@@ -85,7 +97,13 @@ RUN mkdir -p /opt/opencode-base-skills/find-skills /opt/opencode-base-skills/ffr
 # pre-pinned; activate per shell with `eval "$(mise activate bash)"` (wired
 # into .bashrc below) and pin versions per project with `mise use`.
 RUN if [ "${WEB_KIT}" = "1" ] || [ "${ANDROID_KIT}" = "1" ] || [ "${IOS_KIT}" = "1" ]; then \
-      curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 https://mise.run | MISE_VERSION="${MISE_VERSION}" MISE_INSTALL_PATH=/usr/local/bin/mise sh \
+      ver="${MISE_VERSION:-2026.12.7}"; \
+      curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/jdx/mise/releases/download/v${ver}/mise-v${ver}-linux-x64.tar.gz" -o "/tmp/mise-v${ver}-linux-x64.tar.gz" \
+      && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/jdx/mise/releases/download/v${ver}/SHASUMS256.txt" -o /tmp/mise-SHASUMS256.txt \
+      && (cd /tmp && grep "mise-v${ver}-linux-x64.tar.gz$" mise-SHASUMS256.txt | sha256sum -c -) \
+      && tar -xzf "/tmp/mise-v${ver}-linux-x64.tar.gz" -C /tmp \
+      && install -m 0755 /tmp/mise/bin/mise /usr/local/bin/mise \
+      && rm -rf /tmp/mise "/tmp/mise-v${ver}-linux-x64.tar.gz" /tmp/mise-SHASUMS256.txt \
       && mise --version \
       && { grep -qxF 'eval "$(mise activate bash)"' /home/opencode/.bashrc 2>/dev/null \
            || echo 'eval "$(mise activate bash)"' >> /home/opencode/.bashrc; }; \
@@ -104,9 +122,21 @@ RUN if [ "${ANDROID_KIT}" != "1" ]; then echo "ANDROID_KIT=0: skipping Android k
       && ln -sf /opt/scrcpy/scrcpy /usr/local/bin/scrcpy \
       && (scrcpy --version || echo "WARNING: scrcpy runtime libs unavailable in this image; adb/noVNC still work") \
       && rm -f /tmp/scrcpy.tar.gz \
-      && runuser -u opencode -- env HOME=/home/opencode JAVA_VERSION="${JAVA_VERSION}" JAVA17_VERSION="${JAVA17_VERSION}" bash -c ' \
+      && runuser -u opencode -- env HOME=/home/opencode JAVA_VERSION="${JAVA_VERSION}" JAVA17_VERSION="${JAVA17_VERSION}" \
+           SDKMAN_VERSION="${SDKMAN_VERSION}" SDKMAN_ZIP_SHA256="${SDKMAN_ZIP_SHA256}" bash -c ' \
            set -e \
-           && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "https://get.sdkman.io" | bash \
+           && mkdir -p "$HOME/.sdkman"/{var,tmp,etc,archives,candidates,ext} \
+           && echo "linuxx64" > "$HOME/.sdkman/var/platform" \
+           && touch "$HOME/.sdkman/var/candidates" "$HOME/.sdkman/var/delay_upgrade" \
+           && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+                "https://github.com/sdkman/sdkman-cli/releases/download/${SDKMAN_VERSION}/sdkman-cli-${SDKMAN_VERSION}.zip" \
+                -o /tmp/sdkman.zip \
+           && echo "${SDKMAN_ZIP_SHA256}  /tmp/sdkman.zip" | sha256sum -c - \
+           && unzip -qo /tmp/sdkman.zip -d /tmp/sdkman-extract \
+           && cp -r /tmp/sdkman-extract/sdkman-*/. "$HOME/.sdkman/" \
+           && rm -rf /tmp/sdkman.zip /tmp/sdkman-extract \
+           && { source "$HOME/.sdkman/bin/sdkman-init.sh" || true; } \
+           && sdk update \
            && source "$HOME/.sdkman/bin/sdkman-init.sh" \
            && sdk install java "$JAVA_VERSION" && sdk default java "$JAVA_VERSION" \
            && sdk install java "$JAVA17_VERSION" \
@@ -139,8 +169,13 @@ RUN if [ "${ANDROID_KIT}" != "1" ]; then echo "ANDROID_KIT=0: skipping Maestro/A
     else \
       runuser -u opencode -- env HOME=/home/opencode JAVA_VERSION="${JAVA_VERSION}" bash -c ' \
            set -e && source "$HOME/.sdkman/bin/sdkman-init.sh" && sdk default java "$JAVA_VERSION"' \
-      && runuser -u opencode -- env HOME=/home/opencode PATH="/home/opencode/.sdkman/candidates/java/current/bin:${PATH}" bash -c ' \
-           set -e && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "https://get.maestro.mobile.dev" | bash' \
+      && runuser -u opencode -- env HOME=/home/opencode PATH="/home/opencode/.sdkman/candidates/java/current/bin:${PATH}" \
+           MAESTRO_INSTALL_SHA256="${MAESTRO_INSTALL_SHA256}" bash -c ' \
+           set -e \
+           && curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "https://get.maestro.mobile.dev" -o /tmp/maestro-install.sh \
+           && echo "${MAESTRO_INSTALL_SHA256}  /tmp/maestro-install.sh" | sha256sum -c - \
+           && bash /tmp/maestro-install.sh \
+           && rm -f /tmp/maestro-install.sh' \
       && runuser -u opencode -- env HOME=/home/opencode NPM_CONFIG_PREFIX=/home/opencode/.local PATH="/home/opencode/.local/bin:${PATH}" bash -c ' \
            set -e && npm install -g appium && appium driver install uiautomator2' \
       && runuser -u opencode -- env HOME=/home/opencode JAVA_HOME=/home/opencode/.sdkman/candidates/java/current \

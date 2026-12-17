@@ -230,6 +230,30 @@ Skills: `mypy`, `typescript-strict`, `rust-cargo-build`, `vitest`, `playwright-b
 `pydantic`, `zod-validation-utilities`, `graphql-schema`, `graphql-operations`, `drizzle-orm-patterns`,
 `postgis`, `SQLite Database Expert`.
 
+### UI quality gate (unslop-anything)
+
+Applies to any project with UI code: web pages, web apps and mobile screens (SwiftUI, UIKit, Compose, React Native, Expo, Flutter, Ionic, React, Vue, Svelte, Astro, Angular, HTML/CSS, Tailwind). An infra-only repo has no UI to gate.
+
+- **Skill first:** run the `unslop-anything` skill as `review` before changing a UI, `treat` (or `style <name>`) after, and `follow-up` to compare with the last visit. `scan` is the quick code-only pass; `chart` records the project's standing brand/context in `.unslop-anything/chart.md`.
+- **Hard gate before delivery:** `npx -y unslop-anything@latest detect --fail-on minor <changed paths>` must exit 0. Exit 2 means findings: fix them. Exit 1 means an error or no supported files: report "not checked", never "clean". Only exit 0 is a pass.
+- **Platform flag:** pass `--platform web` for plain HTML/CSS sites with no framework `package.json`, and `--platform universal` for Expo web / React Native Web; otherwise let it read the nearest `package.json`.
+- **No suppression without consent:** no `unslop-anything-ignore` comments and no `ignoreRules`/`ignorePaths` in `.unslop-anything/config.json` unless the user approves; a false positive is documented and approved like any other waiver.
+- **Structural changes:** run `record <paths>` before and `record --check` after a redesign; a missing link, field, handler, test id or route is restored or put under Ask first, never dropped silently.
+- **CI:** every UI project with a pipeline includes the gate (see `scripts/unslop-ci.yml` for the workflow template).
+
+### Security quality gate (safe-anything)
+
+Applies to every project, UI or not, and to the agent setup itself (MCP servers, hooks, skills, permissions).
+
+- **Hard gate before delivery:** `npx -y safe-anything@latest . --fail-on low` (or the MCP `scan` tool) must show no open findings. Exit 1 means a finding at or above `low`; exit 2 means the scan did not finish (OSV.dev unreachable, a file unreadable) and is never a clean result: say why. Only a complete scan with no open findings is a pass.
+- **Triage every finding** from the most severe down: real problem, or false positive with the reason (trusted input, test data, a checksum that is not a security use). Say which, one line each.
+- **Fix, don't hide:** fix the real ones using the finding's fix text. A leaked secret is revoked and rotated, not deleted: it stays in git history.
+- **Baselines and ignores need consent:** `safe-anything:ignore` comments, `.safe-anything-ignore` paths and additions to `.safe-anything-baseline.json` are waivers: only with explicit user approval and a recorded reason. The baseline is reviewed like code. `--write-baseline` refuses after an incomplete scan and must run from the scanned folder.
+- **Third-party agent content:** before installing a skill, plugin or MCP server from someone else, scan its folder with safe-anything and show the findings.
+- **CI:** every project pipeline runs the action with SARIF upload so findings land in the Security tab (`scripts/safe-ci.yml` template; this repo's `.github/workflows/security.yml`).
+
+Skills: `unslop-anything`, `safe-anything`, `security-review`, `accessibility`, `astryx`.
+
 ### Refactor & best practices (all languages)
 
 Applies to every project touched. The refactor contract: behavior-preserving (tests unchanged, no
@@ -722,11 +746,11 @@ Load a skill with the `skill` tool before using its domain.
 
 | Domain | Skills |
 |---|---|
-| Core workflow | `find-skills`, `opencode`, `report`, `code-review`, `security-review` |
+| Core workflow | `find-skills`, `opencode`, `report`, `code-review`, `security-review`, `safe-anything` |
 | Languages & schemas | `typescript-strict`, `mypy`, `pydantic`, `zod-validation-utilities`, `graphql-schema`, `graphql-operations`, `openapi-to-typescript` |
 | Backend & systems | `nestjs`, `nestjs-auth`, `nestjs-best-practices`, `nestjs-data`, `nestjs-feature`, `nestjs-production`, `nestjs-testing`, `fastapi`, `rust-cargo-build` |
 | Data | `drizzle-orm-patterns`, `postgis`, `SQLite Database Expert` |
-| Frontend & UI | `vercel-react-best-practices`, `react-native-best-practices`, `vercel-react-native-skills`, `expo-animation`, `motion-foundations`, `motion-patterns`, `stylex`, `tanstack-form`, `tanstack-router`, `vite`, `pwa-expert`, `websocket-realtime-builder`, `accessibility`, `astryx` |
+| Frontend & UI | `vercel-react-best-practices`, `react-native-best-practices`, `vercel-react-native-skills`, `expo-animation`, `motion-foundations`, `motion-patterns`, `stylex`, `tanstack-form`, `tanstack-router`, `vite`, `pwa-expert`, `websocket-realtime-builder`, `accessibility`, `astryx`, `unslop-anything` |
 | Testing & quality | `vitest`, `playwright-best-practices`, `python-testing-patterns`, `knip-deadcode` |
 | Infrastructure | `docker-compose-patterns`, `github-actions-efficiency` |
 | Media & creative | `fframes-video`, `ffmpeg-video-processing`, `blender-python-addon`, `faster-whisper` |
@@ -998,6 +1022,7 @@ Skills: `report` (file an OpenCode issue when the environment itself is broken).
 - Changing `opencode.jsonc` skills sources or compose volume mounts (skill storage layout)
 - Publishing new host ports or changing the DinD daemon configuration
 - Purchasing, sending messages, deleting data or changing account settings in the user's browser
+- Adding a `.safe-anything-baseline.json` entry, a `safe-anything:ignore` comment or an `unslop-anything-ignore` comment (security/UI waivers)
 
 ## Never
 
@@ -1009,9 +1034,11 @@ Skills: `report` (file an OpenCode issue when the environment itself is broken).
 - Invent an identity, email or signing key
 - Skip, suppress, or ignore errors/warnings from quality-gate tools (ruff, mypy, eslint, tsc, clippy,
   rustfmt, cargo audit, cargo deny, knip, vulture, deptry, pip-audit, miri, cargo udeps, cargo
-  machete, cargo mutants, etc.). All findings must be solved; zero errors and zero warnings is the gate.
-  No `--no-verify`, no `# type: ignore`, no `eslint-disable`, no `#[allow(...)]`, no `@ts-ignore`,
-  no coverage lowers, no snapshot/baseline raises, no suppressions without explicit user consent.
+  machete, cargo mutants, unslop-anything, safe-anything, etc.). All findings must be solved; zero errors
+  and zero warnings is the gate. No `--no-verify`, no `# type: ignore`, no `eslint-disable`, no
+  `#[allow(...)]`, no `@ts-ignore`, no coverage lowers, no snapshot/baseline raises, no
+  `safe-anything:ignore`, no `unslop-anything-ignore`, no suppressions without explicit user consent.
+- Report a scan that did not finish as clean: safe-anything exit 2 and unslop-anything exit 1 are "not checked", never a pass.
 
 Skills: `security-review` before risky actions; `report` when the environment itself is broken.
 

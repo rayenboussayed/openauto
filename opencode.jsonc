@@ -104,6 +104,15 @@
           "mcp"
         ]
       },
+      "safe-anything": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "safe-anything@latest",
+          "mcp"
+        ]
+      },
       // Mobile kits: disabled by default. To use, remove "disabled": true AND
       // rebuild with ANDROID_KIT=1 and/or IOS_KIT=1 (make build-android/build-ios);
       // with kits off the binaries are not in the image. The android/ios Compose

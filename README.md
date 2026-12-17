@@ -311,6 +311,7 @@ which is ignored and is never passed to OpenCode.
 | `PACKAGES` | Build: replaces the default Debian package list |
 | `FAST_ANYTHING_VERSION` | Build: `fast-anything` npm pin (default `latest`); `FAST_ANYTHING_DISABLE=1` at runtime bypasses any enabled port |
 | `WEB_KIT` | Build: `1` (default) installs the Chromium suite + mise; `0` skips Chromium for a smaller/faster image |
+| `MISE_VERSION` | Build (any kit): mise release installed from GitHub with `SHASUMS256.txt` verification (default `2026.12.7`) |
 | `ANDROID_KIT` | Build: `1` installs SDKMAN (Java/Kotlin/Gradle/Maven), the Android SDK, scrcpy, Maestro and Appium (default `0`) |
 | `IOS_KIT` | Build: `1` installs Swiftly + Linux Swift and iOS client helpers (default `0`); never includes Xcode/Simulator — see "Dev kits" below |
 | `JAVA_VERSION`, `JAVA17_VERSION` | Build (Android kit): SDKMAN Java identifiers (`sdk list java`); default Temurin 21 + 17 |
@@ -628,6 +629,17 @@ changes.
   and sets `NPM_CONFIG_DANGEROUSLY_ALLOW_ALL_SCRIPTS=true`; Debian's pip needs `--ignore-installed`. `.dockerignore`
   excludes `.git` and `.env*` so no secrets enter the build context. *(Dockerfile, .dockerignore)*
 
+- **Security scanning baseline.** `safe-anything` is the security quality gate (see
+  [Quality-bar skills](#quality-bar-skills-unslop-anything-safe-anything)) and runs in CI via
+  `.github/workflows/security.yml`. The committed `.safe-anything-baseline.json` accepts three reviewed categories:
+  documentation lines in `AGENTS.md`/`README.md` that describe SSH key hygiene (the scanner reads the words as
+  sensitive-file access), the documented `curl | sh` install command for Opencode Browse, and the privileged DinD
+  daemon (`docker-compose.opencode.yml`), which is host-root-equivalent by design and the documented boundary of
+  this environment. Real supply-chain findings were fixed instead: rustup, mise, SDKMAN and Maestro installs verify
+  pinned checksums, and the macOS bootstrap uses Homebrew rather than piping remote scripts. Widen the baseline only
+  with explicit consent and a recorded reason. *(Dockerfile, scripts/ios-bootstrap.sh, .safe-anything-baseline.json,
+  .github/workflows/security.yml)*
+
 - **MCP gateway.** The gateway and OpenCode live in one Compose file so `opencode` can `depends_on` the gateway —
   without it OpenCode races DNS and logs `ENOTFOUND mcp-gateway`. The gateway owns the Docker socket as its control
   plane, is published on loopback via `MCP_GATEWAY_PORT` (host `8200` → container `8080`), and the agent never sees the
@@ -760,6 +772,7 @@ without further confirmation.
 |---|---|---|
 | Docker MCP Gateway | `http://mcp-gateway:8080/mcp` (container), `http://127.0.0.1:8200/mcp` (host) | yes |
 | `gh_grep`, `cloudflare-docs`, `astryx`, `eslint` | direct remote/local | yes |
+| `safe-anything` | direct local (`npx -y safe-anything@latest mcp`) | yes |
 | Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog, Appllama, Voicebox, `fast-anything` | direct remote/local | no, `"disabled": true` |
 | `browse` | direct local | yes, enabled by default |
 
@@ -1032,6 +1045,112 @@ edits hot-reload, and the mount means
 no rebuild is needed. The same `opencode.jsonc` is baked into the image as `/etc/opencode/opencode.jsonc`, so the behavior
 doesn't depend on the mount. The gateway URL comes from `MCP_GATEWAY_URL` so the same file works inside the container
 and on the host CLI.
+
+## Quality-bar skills (unslop-anything, safe-anything)
+
+Two globally installed skills turn "looks fine" into deterministic gates: `unslop-anything` for UI/UX and
+`safe-anything` for security. Both are MIT, by [erKam Yaman](https://github.com/erkamyaman), and are installed
+user-wide for OpenCode under `~/.agents/skills/` (the persisted skills volume) with the global lockfile
+`~/.agents/.skill-lock.json`. The container-start `npx skills update -g -y` keeps them at the latest version, and
+`AGENTS.md` makes both mandatory before delivery (see its "UI quality gate" and "Security quality gate").
+
+```bash
+npx skills list -g                                   # installed skills and versions
+npx skills update -g -y                              # update to the latest
+npx skills remove -g unslop-anything safe-anything    # uninstall
+```
+
+### unslop-anything (UI/UX)
+
+An agent skill plus a deterministic detector for "AI-generated" UI/UX in mobile apps, web apps and websites. The
+detector has 57 rules, needs no model, no network and no dependencies, and reads SwiftUI, UIKit, Compose, Android XML,
+React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server templates, CSS and Tailwind.
+
+| Command | What it does | Stops after |
+|---|---|---|
+| `review [screens]` | Full diagnosis with a score out of 24 | the report |
+| `treat [screens]` | Diagnose, agree a direction, fix, verify | verified fixes, before/after |
+| `style <name> [screens]` | `treat` in `material-you`, `ios-native`, `monochrome` or `editorial` | verified fixes in the style |
+| `scan [path]` | Detector-only, triaged | the triaged list |
+| `chart` | Write `.unslop-anything/chart.md` (brand rules, accepted exceptions) | the chart |
+| `follow-up [screens]` | Re-review and compare with the last visit | the comparison |
+
+Ask in your own words ("review my app for AI slop") or name a command. Reviews are saved to
+`.unslop-anything/visits/`, and `chart.md` is where you record that a gradient or a color is the brand so it stops
+being flagged.
+
+The detector also runs on its own:
+
+```bash
+npx -y unslop-anything@latest detect src/
+npx -y unslop-anything@latest detect --json src/             # agents and CI
+npx -y unslop-anything@latest detect --sarif out.sarif src/  # GitHub code scanning
+npx -y unslop-anything@latest detect --list-rules            # every rule, severity and fix
+npx -y unslop-anything@latest detect --fail-on minor src/    # strictest gate (no rule is critical today)
+npx -y unslop-anything@latest record src/                    # snapshot links, fields, handlers, test ids
+npx -y unslop-anything@latest record --check                 # list what went missing after a redesign
+```
+
+- **Exit codes:** `0` clean, `2` findings, `1` an error **or no supported files**. Exit 1 is "not checked", never
+  "clean", so a gate must accept only `0`.
+- **Platform:** it reads the nearest `package.json`. Pass `--platform web` for a plain HTML/CSS site (or phone-only
+  rules such as hover-only run there), `--platform mobile`, or `--platform universal` for Expo web / React Native Web.
+- **Skips:** dependency/build folders, dot folders, test folders and files, `*.min.*`, `*.d.ts`, symlinks, and files
+  over 1,000,000 characters. A clean run is not a clean repo.
+- **Silencing:** `unslop-anything-ignore <rule-id>` in a comment, or `ignoreRules`/`ignorePaths` in
+  `.unslop-anything/config.json`. Both are waivers: only with explicit user consent.
+- **Agent hook:** `npx unslop-anything hook` is Claude Code-only. OpenCode has no hook, so the gate here is the
+  instruction in `AGENTS.md` plus CI.
+- **CI:** the composite action `erkamyaman/unslop-anything` (`path`, `fail-on`, `platform`, `sarif`) and a SARIF
+  upload. `scripts/unslop-ci.yml` is the ready-to-copy workflow for a UI project.
+
+### safe-anything (security)
+
+A security scanner written in Rust: CLI, MCP server (`scan`, `list_rules`), agent skill and GitHub Action. It checks
+115 rules across code (SQL/command injection, XSS, SSRF, path traversal, unsafe deserialization, weak crypto, eval,
+open redirects, debug mode, JWT `none`…), leaked secrets (cloud/AI provider keys, tokens, private keys, committed
+`.env` files, secrets behind `NEXT_PUBLIC_`/`VITE_`/`EXPO_PUBLIC_`), mobile and cloud config (Android/iOS settings,
+Docker, Docker Compose, Kubernetes, Terraform, nginx, GitHub Actions), locked dependencies against OSV.dev, and the
+AI agent setup itself (MCP servers, hooks, skills, permissions for Claude Code, Codex, Cursor, Gemini and OpenCode).
+Every finding carries the file, line, severity, CWE, why it matters and a fix.
+
+```bash
+npx -y safe-anything@latest .                          # scan the current folder
+npx -y safe-anything@latest . --json                   # machine-readable
+npx -y safe-anything@latest . --sarif                  # GitHub code scanning
+npx -y safe-anything@latest . --sarif-file out --offline
+npx -y safe-anything@latest . --severity medium --fail-on low
+npx -y safe-anything@latest . --baseline .safe-anything-baseline.json
+npx -y safe-anything@latest . --write-baseline .safe-anything-baseline.json
+npx -y safe-anything@latest --list-rules
+npx -y safe-anything@latest mcp                        # stdio MCP server
+```
+
+- **Exit codes:** `0` clean, `1` a finding at or above `--fail-on` (default `high`), `2` the scan did not finish
+  (OSV.dev unreachable, unreadable file, oversized lockfile). Exit 2 is never a clean result and `--write-baseline`
+  refuses after it.
+- **Baseline:** each entry is the rule, the path and a SHA-256 of the whole line (secrets masked before hashing), so
+  it can be committed. A finding counts as known when all three match, wherever the line moved; an edit anywhere on
+  the line brings it back. Review baseline diffs like code: an added entry hides a finding.
+- **Silencing:** `safe-anything:ignore <rule-id>` in a comment on/above the line, or paths in `.safe-anything-ignore`.
+- **Skips:** `.git`, `node_modules`, `target`, `vendor`, `dist`, `build`, `.venv`, `Pods`, `.gradle`…, the credential
+  folders `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, files over 2 MB, minified/map/log files and binaries.
+  `.gitignore` is respected (nested too); a tracked-but-ignored file is still scanned.
+- **Privacy:** nothing is uploaded; the only network call is the OSV.dev dependency lookup, which sends package names
+  and versions. `--offline` skips it.
+- **MCP:** `opencode.jsonc` runs it as a local server (`npx -y safe-anything@latest mcp`), so every session has the
+  `scan` and `list_rules` tools in addition to the CLI.
+- **CI:** the composite action `erkamyaman/safe-anything` (`path`, `version`, `severity`, `fail-on`, `offline`,
+  `include-tests`, `sarif`, `baseline`) and a SARIF upload; `scripts/safe-ci.yml` is the template and
+  `.github/workflows/security.yml` is this repo's own workflow.
+
+**This repo's baseline.** `.safe-anything-baseline.json` records the findings that were reviewed and accepted:
+the `AGENTS.md`/README documentation lines that mention `~/.ssh` hygiene (flagged as sensitive-file access), the
+documented `curl | sh` install commands in the docs, and the privileged DinD daemon in
+`docker-compose.opencode.yml` (required for Docker-in-Docker; it is the documented privileged boundary). The real
+supply-chain hits in the `Dockerfile` and `scripts/ios-bootstrap.sh` were fixed instead of baselined: every remote
+install now downloads to a file and verifies a pinned checksum (rustup, mise, SDKMAN, Maestro) or uses a package
+manager (Homebrew). Regenerate the baseline only after a complete scan and with explicit consent.
 
 ## AGENTS.md
 

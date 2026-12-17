@@ -1,0 +1,40 @@
+# Template: copy to .github/workflows/security.yml in any project.
+# The security quality gate (see AGENTS.md): safe-anything must pass at the
+# strictest level, and findings also land in the Security tab as SARIF.
+#
+# Pin the action to the latest release tag (erkamyaman/safe-anything) and bump
+# it with each release. The action's `version` input defaults to latest, so the
+# scanner binary is always current.
+#
+# Existing codebase with known findings? Save them once and fail only on new
+# ones:  safe-anything . --write-baseline .safe-anything-baseline.json
+# Review the baseline like code: an added entry hides a finding.
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  safe-anything:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erkamyaman/safe-anything@v1.2.1
+        with:
+          path: .
+          severity: low
+          fail-on: low
+          # baseline: .safe-anything-baseline.json
+          sarif: safe-anything.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: safe-anything.sarif
+          category: safe-anything

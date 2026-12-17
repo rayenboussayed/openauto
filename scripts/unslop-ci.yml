@@ -1,0 +1,34 @@
+# Template: copy to .github/workflows/unslop.yml in a UI project (web or mobile).
+# The UI quality gate (see AGENTS.md): the detector must exit 0 at the strictest
+# level, and findings also land in the Security tab as SARIF.
+#
+# Pin the action to the latest release tag (erkamyaman/unslop-anything) and bump
+# it with each release; the detector rules only change when the tag moves.
+name: unslop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  unslop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erkamyaman/unslop-anything@v4.0.0
+        with:
+          path: src
+          fail-on: minor
+          platform: "" # mobile | web | universal; empty detects it from package.json
+          sarif: unslop.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: unslop.sarif
+          category: unslop-anything

@@ -12,6 +12,28 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Added
 
+- **Quality-bar skills: `unslop-anything` and `safe-anything`.** Both are installed user-wide for
+  OpenCode under `~/.agents/skills/` (persisted, kept current by the container-start skills update)
+  and enforced by `AGENTS.md`: UI work must go through the unslop skill flow and the detector must
+  exit 0 at `--fail-on minor`; every project must pass `safe-anything --fail-on low` (exit 2 is
+  "not checked", never clean). `safe-anything` is also an always-on local MCP server in
+  `opencode.jsonc` (`scan`, `list_rules`). Deep usage docs in the README; CI in
+  `.github/workflows/security.yml` plus the `scripts/unslop-ci.yml` / `scripts/safe-ci.yml`
+  templates. *(opencode.jsonc, AGENTS.md, README.md, scripts/)*
+- **Security gate for this repository.** `.github/workflows/security.yml` runs `safe-anything` on
+  every push, PR and weekly, uploading SARIF to the Security tab, with a committed
+  `.safe-anything-baseline.json` for the reviewed exceptions (documentation false positives and the
+  privileged DinD daemon). *(github/workflows/security.yml, .safe-anything-baseline.json)*
+
+### Changed
+
+- **Remote installers verify checksums.** The Dockerfile now installs rustup from the official
+  `rustup-init` binary with its published SHA-256, mise from the pinned GitHub release tarball with
+  `SHASUMS256.txt`, SDKMAN from the pinned CLI release zip with a pinned SHA-256, and Maestro with a
+  pinned installer checksum. `scripts/ios-bootstrap.sh` no longer pipes remote scripts: it uses
+  Homebrew for mise and a checksum-verified Maestro installer, and tells you to install Homebrew from
+  https://brew.sh when it is missing. *(Dockerfile, scripts/ios-bootstrap.sh)*
+
 - **fframes programmatic video toolchain (`@dmtrKovalenko/fframes`).** `cargo-fframes` CLI installed
   by default in the image (`cargo install --locked cargo-fframes`) with its system deps (yasm, nasm,
   ffmpeg, libx264/x265/opus/vpx dev, libclang-dev, clang, ninja-build, libasound2-dev). The

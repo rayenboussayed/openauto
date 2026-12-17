@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "findings": [
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.prompt-injection",
+      "sha256": "2b6ff1edb2d1bba6c61429ed41843424e609da794c58cb4d512480f79157428c",
+      "fingerprint": "2b6ff1edb2d1bba6c61429ed41843424e609da794c58cb4d512480f79157428c"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.prompt-injection",
+      "sha256": "3e82fa3b78b72f91fd57d1071e595e869923b96661549a42b4db8589edc3e862",
+      "fingerprint": "3e82fa3b78b72f91fd57d1071e595e869923b96661549a42b4db8589edc3e862"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.prompt-injection",
+      "sha256": "40cf1dc971a0a4598e553ea467314ecb2b737d6255742502406db2cdc7f46f23",
+      "fingerprint": "40cf1dc971a0a4598e553ea467314ecb2b737d6255742502406db2cdc7f46f23"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.remote-script",
+      "sha256": "d5a0fea9bf804db51fdcfcbf7f7c583640c293a7da9d0fe56d53aa48ac55ad47",
+      "fingerprint": "d5a0fea9bf804db51fdcfcbf7f7c583640c293a7da9d0fe56d53aa48ac55ad47"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "2804fe3dfa6f23b232714affd9f638f4987e6cb0fecba1bd2df40c0ac3a9ff45",
+      "fingerprint": "2804fe3dfa6f23b232714affd9f638f4987e6cb0fecba1bd2df40c0ac3a9ff45"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "28ac9fd00128262fca1f728f75f3919b89b3f8c13ac93a4e66c711dc9873ec1d",
+      "fingerprint": "28ac9fd00128262fca1f728f75f3919b89b3f8c13ac93a4e66c711dc9873ec1d"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "331588719779a611e028bfc6a9e42dd858f645d0a585cf8e3f46521276e76f65",
+      "fingerprint": "331588719779a611e028bfc6a9e42dd858f645d0a585cf8e3f46521276e76f65"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "3ae33509f07656f651d6fe0e70fb993274336ab0ec4bc9d5e5bf350a18bcdeca",
+      "fingerprint": "3ae33509f07656f651d6fe0e70fb993274336ab0ec4bc9d5e5bf350a18bcdeca"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "3dbd8d66864b621fb842fe81aaeda60e08a4d2fa30dc48b9af53d7a029ff8d85",
+      "fingerprint": "3dbd8d66864b621fb842fe81aaeda60e08a4d2fa30dc48b9af53d7a029ff8d85"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "40cf1dc971a0a4598e553ea467314ecb2b737d6255742502406db2cdc7f46f23",
+      "fingerprint": "40cf1dc971a0a4598e553ea467314ecb2b737d6255742502406db2cdc7f46f23"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "58c42a7deea63d16cc434b489a6c25c80a281e6d1c31c650086f4aa01b07cc77",
+      "fingerprint": "58c42a7deea63d16cc434b489a6c25c80a281e6d1c31c650086f4aa01b07cc77"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "5a46824b64bd647e0b184aded8171131d13a52ca6d03a24d31dd0bc268034994",
+      "fingerprint": "5a46824b64bd647e0b184aded8171131d13a52ca6d03a24d31dd0bc268034994"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "5c7342e8475ad0b8e6d8fe6e1b1ecfe2fa4b3aaf25e18d3d73ded39ec1bf3e74",
+      "fingerprint": "5c7342e8475ad0b8e6d8fe6e1b1ecfe2fa4b3aaf25e18d3d73ded39ec1bf3e74"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "759bdabc6ff67d229ff16a404efbb08a8bbc7e8652da49db6016b9716ef82af9",
+      "fingerprint": "759bdabc6ff67d229ff16a404efbb08a8bbc7e8652da49db6016b9716ef82af9"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "82796608818ba8af6ccbcc946d70bcc896cdd988039e625dc608611f5b9e19e8",
+      "fingerprint": "82796608818ba8af6ccbcc946d70bcc896cdd988039e625dc608611f5b9e19e8"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "97989e9dc9ceac34c61d929757a6e53b0484788579d366416f2513586b600a33",
+      "fingerprint": "97989e9dc9ceac34c61d929757a6e53b0484788579d366416f2513586b600a33"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "9d675105a6bfb89a80651e3492efa6e6b8e3d1f6a723cec9ff84946030cb870c",
+      "fingerprint": "9d675105a6bfb89a80651e3492efa6e6b8e3d1f6a723cec9ff84946030cb870c"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "a1376b3e52e57a80f0a539a7d36c144a541d1b687b079825c2aa8c3c68d62fcc",
+      "fingerprint": "a1376b3e52e57a80f0a539a7d36c144a541d1b687b079825c2aa8c3c68d62fcc"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "c6f0262637ec6160d6221928acad9b476165ea01d5d73b1ef7765ac8d1abd56e",
+      "fingerprint": "c6f0262637ec6160d6221928acad9b476165ea01d5d73b1ef7765ac8d1abd56e"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "c77cd971eb129225749e35e6435a684d2d698fdec5ac86e48052e65aa35e62c7",
+      "fingerprint": "c77cd971eb129225749e35e6435a684d2d698fdec5ac86e48052e65aa35e62c7"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "e3103cc52fc89644273d7b68bd160fba19140e5a64765feeecf463c8d03a923b",
+      "fingerprint": "e3103cc52fc89644273d7b68bd160fba19140e5a64765feeecf463c8d03a923b"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "f3845f69bbb232b390d2db3969199ac89f2d5b69dfa9d4cbac39e97fc6d7a825",
+      "fingerprint": "f3845f69bbb232b390d2db3969199ac89f2d5b69dfa9d4cbac39e97fc6d7a825"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "f58cae11f9caa3af1d8c2f006d4fc11c07edff96c02484f042133579e686728d",
+      "fingerprint": "f58cae11f9caa3af1d8c2f006d4fc11c07edff96c02484f042133579e686728d"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "f769a448f9fd92c45577eb6d0c70a3cc654263c5fda4e95ada934853105b01e2",
+      "fingerprint": "f769a448f9fd92c45577eb6d0c70a3cc654263c5fda4e95ada934853105b01e2"
+    },
+    {
+      "path": "AGENTS.md",
+      "rule": "agent.sensitive-file-access",
+      "sha256": "fd32323d49a41a2e92c1e3c6972f1d54e2523ea03e1535e92529ab03b526c0d7",
+      "fingerprint": "fd32323d49a41a2e92c1e3c6972f1d54e2523ea03e1535e92529ab03b526c0d7"
+    },
+    {
+      "path": "docker-compose.opencode.yml",
+      "rule": "config.privileged-container",
+      "sha256": "27bbcc1bac598d44940eadaa133419bf3489cb972306dbff41f3b046a040c405",
+      "fingerprint": "27bbcc1bac598d44940eadaa133419bf3489cb972306dbff41f3b046a040c405"
+    }
+  ]
+}

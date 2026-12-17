@@ -1,0 +1,41 @@
+# Security gate for this repository: safe-anything scans code, secrets,
+# config (Docker/Compose/Actions included), dependencies (OSV.dev) and the
+# agent setup itself. Findings are uploaded as SARIF to the Security tab.
+#
+# The baseline records findings reviewed and accepted (documentation false
+# positives in AGENTS.md and the privileged DinD daemon). New findings fail
+# the job at the strictest level (fail-on: low). Never widen the baseline
+# without explicit consent and a recorded reason in AGENTS.md.
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  safe-anything:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Latest release tag; bump with each release. The action's `version`
+      # input defaults to latest, so the scanner itself is always current.
+      - uses: erkamyaman/safe-anything@v1.2.1
+        with:
+          path: .
+          severity: low
+          fail-on: low
+          baseline: .safe-anything-baseline.json
+          sarif: safe-anything.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: safe-anything.sarif
+          category: safe-anything
