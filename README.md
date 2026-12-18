@@ -1046,13 +1046,17 @@ no rebuild is needed. The same `opencode.jsonc` is baked into the image as `/etc
 doesn't depend on the mount. The gateway URL comes from `MCP_GATEWAY_URL` so the same file works inside the container
 and on the host CLI.
 
-## Quality-bar skills (unslop-anything, safe-anything)
+## Quality-bar skills (unslop-anything, safe-anything, tla)
 
-Two globally installed skills turn "looks fine" into deterministic gates: `unslop-anything` for UI/UX and
-`safe-anything` for security. Both are MIT, by [erKam Yaman](https://github.com/erkamyaman), and are installed
-user-wide for OpenCode under `~/.agents/skills/` (the persisted skills volume) with the global lockfile
+Three globally installed skills turn "looks fine" into deterministic gates: `unslop-anything` for UI/UX,
+`safe-anything` for security and `tla` for TypeScript formal verification. They are installed user-wide for
+OpenCode under `~/.agents/skills/` (the persisted skills volume) with the global lockfile
 `~/.agents/.skill-lock.json`. The container-start `npx skills update -g -y` keeps them at the latest version, and
-`AGENTS.md` makes both mandatory before delivery (see its "UI quality gate" and "Security quality gate").
+`AGENTS.md` makes all three mandatory before delivery (see its "UI quality gate", "Security quality gate" and
+"TypeScript formal-verification gate").
+
+The CLIs are also on `PATH` when installed globally (`npm install -g unslop-anything safe-anything tla`); prefer
+`npx -y <tool>@latest`, because global npm installs live under `~/.local` and do not survive an environment recreate.
 
 ```bash
 npx skills list -g                                   # installed skills and versions
@@ -1151,6 +1155,41 @@ documented `curl | sh` install commands in the docs, and the privileged DinD dae
 supply-chain hits in the `Dockerfile` and `scripts/ios-bootstrap.sh` were fixed instead of baselined: every remote
 install now downloads to a file and verifies a pinned checksum (rustup, mise, SDKMAN, Maestro) or uses a package
 manager (Homebrew). Regenerate the baseline only after a complete scan and with explicit consent.
+
+### tla (TLA-ts, TypeScript formal verification)
+
+[TLA-ts](https://www.tla-ts.com/) formally verifies TypeScript/JavaScript by transpiling it to TLA+ and model
+checking it with its own TypeScript port of TLC (no JVM). It is not a linter: you model the behavior (state
+variables, actions, invariants) and it explores every reachable state within finite bounds. The `tla` skill is
+installed globally (`npx skills add aidenybai/tla-ts --skill tla -y`); its docs index is
+[llms.txt](https://www.tla-ts.com/llms.txt) and `AGENTS.md` makes the gate mandatory for TS projects (see its
+"TypeScript formal-verification gate").
+
+```bash
+npm install -g tla                         # or: npm install tla   (project-local)
+npx tla counter.ts                        # transpile and check one file
+npx tla "models/*.ts" -noTE                # several files or a quoted glob
+npx tla bank.tla.ts                       # a separate model importing the code under test
+npx tla Counter.tla -config Counter.cfg    # a TLA+ spec
+npx tla tlapm Module.tla                  # prove a TLA+ module with TLAPM
+npx tla counter.ts -checkDeadlock -strictThrows -workers auto   # strictest TS check
+```
+
+- **The model is the code you write:** an exported boolean function is an invariant (must be true in every
+  state); any other exported function is an action, and a check fails if it throws. A pass only proves the rules
+  you wrote, inside the bounds you chose.
+- **Exit codes:** `0` no violation. Failures: `10` assumption, `11` deadlock, `12` invariant/safety, `13`
+  liveness, `14` assert, `75` nothing checkable, `76`/`77` property evaluation failed, `150` parse error, `151`
+  config error, `255` other error; `1` is a wrong command line. With several files it keeps going and exits with
+  the first failing code.
+- **Bounds:** `number` tries -3..3 by default, so put boundary values in the type as literals (`0 | 5 | 100`).
+  Every extra value or queue slot multiplies the state count; a model whose state never stops growing is
+  rejected or cut off.
+- **Skips:** async exports, `any` parameters and huge parameter lists are not called; the run prints why. A file
+  with nothing checkable exits `75`, and a file that cannot be modeled exits `255`.
+- **Traces:** a failing run writes `Program_TTrace_*` next to the checked file unless you pass `-noTE`.
+- **CI:** `scripts/tla-ci.yml` is the ready-to-copy workflow (`tla` pinned in `package.json`, or
+  `npx -y tla@latest`).
 
 ## AGENTS.md
 

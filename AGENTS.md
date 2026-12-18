@@ -225,10 +225,25 @@ tracking issue; never blanket-allow.
   verify via `SKILL.md` + https://skills.sh/audits, plus websearch), install project-locally, and note
   the chosen mapping in that repo's `README.md`.
 
-Skills: `mypy`, `typescript-strict`, `rust-cargo-build`, `vitest`, `playwright-best-practices`,
+Skills: `mypy`, `typescript-strict`, `tla`, `rust-cargo-build`, `vitest`, `playwright-best-practices`,
 `python-testing-patterns`, `knip-deadcode`; framework-specific: `nestjs-testing`, `fastapi`,
 `pydantic`, `zod-validation-utilities`, `graphql-schema`, `graphql-operations`, `drizzle-orm-patterns`,
 `postgis`, `SQLite Database Expert`.
+
+### TypeScript formal-verification gate (TLA-ts)
+
+Applies to every TypeScript/JavaScript project with behavior worth verifying: state machines, workflows, queues, retries, balances, concurrency. TLA-ts transpiles TS/JS to TLA+ and model checks it (no JVM); it is not a linter, so model the behavior instead of checking every file blindly.
+
+- **Skill first:** load the `tla` skill. Before modeling, read https://tla-ts.com/llms.txt; it links every docs page as Markdown. Read the pages for the work at hand (`state-and-actions`, `invariants`, `types-and-bounds`, `temporal-properties`, `separate-models`, `reading-a-failure`, `limits`, `cli`). The rules change between versions: never model from memory.
+- **Hard gate:** `npx tla "<models/*.ts>" -checkDeadlock -strictThrows -noTE -workers auto` must exit 0. Only exit 0 is a pass: `10` assumption, `11` deadlock, `12` invariant/safety, `13` liveness, `14` assert, `75` nothing checkable, `76`/`77` property evaluation failed, `150` parse error, `151` config error, `255` other error; `1` is a wrong command line. With several files it exits with the first failing code and keeps checking the rest: read every `Checking <file>` section.
+- **Proof modules:** `npx tla tlapm --strict <Module.tla>` must exit 0 (`3` failed obligation, `10`-`12` strict-mode failures).
+- **Write the rule first:** an invariant is an exported boolean function; a check is any other exported function and fails if it throws. A pass proves only the rules you wrote, inside the bounds you chose: put the code's boundary values into the types as literals and document every bound, constraint and omitted behavior.
+- **Never weaken the oracle:** do not narrow a type, weaken an invariant, add a constraint or add a fairness tag just to make a run pass. A parse error, unsupported operation, skipped export or unfinished search is not a passing result.
+- **Report honestly:** name the checked files, properties, bounds and assumptions, plus the search statistics. A passing result covers only the explored model within its bounds.
+- **Keep trace files out:** always pass `-noTE`; a failing run otherwise writes `Program_TTrace_*` files next to the checked file (add them to `.gitignore`).
+- **CI:** every TS project pipeline runs the gate (template: `scripts/tla-ci.yml`).
+
+Skills: `tla`.
 
 ### UI quality gate (unslop-anything)
 
@@ -751,7 +766,7 @@ Load a skill with the `skill` tool before using its domain.
 | Backend & systems | `nestjs`, `nestjs-auth`, `nestjs-best-practices`, `nestjs-data`, `nestjs-feature`, `nestjs-production`, `nestjs-testing`, `fastapi`, `rust-cargo-build` |
 | Data | `drizzle-orm-patterns`, `postgis`, `SQLite Database Expert` |
 | Frontend & UI | `vercel-react-best-practices`, `react-native-best-practices`, `vercel-react-native-skills`, `expo-animation`, `motion-foundations`, `motion-patterns`, `stylex`, `tanstack-form`, `tanstack-router`, `vite`, `pwa-expert`, `websocket-realtime-builder`, `accessibility`, `astryx`, `unslop-anything` |
-| Testing & quality | `vitest`, `playwright-best-practices`, `python-testing-patterns`, `knip-deadcode` |
+| Testing & quality | `vitest`, `playwright-best-practices`, `python-testing-patterns`, `knip-deadcode`, `tla` |
 | Infrastructure | `docker-compose-patterns`, `github-actions-efficiency` |
 | Media & creative | `fframes-video`, `ffmpeg-video-processing`, `blender-python-addon`, `faster-whisper` |
 | MCP | `mcp-builder` |

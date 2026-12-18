@@ -8,6 +8,22 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 > Learner-facing eLearning lessons use the LESSON.md format at https://lesson.md/LESSON.md.
 > Engineering lessons use the template in `AGENTS.md` under “Lesson entry template”.
 
+## 2026-12-18 - TLA-ts is a bounded model checker, not a linter
+
+- **When / trigger:** An objective asked to "check all the files" with TLA-ts in a workspace holding 1,622 TypeScript files across 9 projects.
+- **Why it matters:** Running a model checker over every file wastes hours and invites false confidence: a green run proves only the invariants that were written, over the values that were tried. Treating it as a linter would also tempt someone to weaken a property until it passes.
+- **What to solve:** Use TLA-ts as a behavior-verification gate on models (direct files or `[name].tla.ts`), with explicit bounds, honest reporting and no weakening of the oracle.
+- **Investigation:**
+  1. Read https://tla-ts.com/llms.txt and the `invariants`, `types-and-bounds`, `limits` and `separate-models` pages: exported boolean functions are invariants, other exports are checks, and `number` only tries -3..3 by default.
+  2. The exit codes separate "violated" (10-14) from "could not check" (75-77, 150-151, 255); with several files it exits with the first failure but keeps checking the rest.
+  3. Probed `npx tla` in this environment: `TLC2 Version 0.0.22 (rev: tla-ts)` on Node 26, exit 1 only for the missing input file.
+- **Root cause:** "Check my TypeScript" reads like linting, while TLA-ts explores a state graph of a model that the user has to design.
+- **Solution:** `AGENTS.md`'s "TypeScript formal-verification gate" states the strict command, the exit-code table, the bound/assumption reporting rules and the no-weakening rule; `scripts/tla-ci.yml` runs it in CI; the `tla` skill carries the modeling workflow.
+- **Verification:** `tla` CLI prints `TLC2 Version 0.0.22`; the skill's own source scanned clean with safe-anything; the docs index is linked from the gate.
+- **Prevention:** Whenever a tool's name suggests linting, write down what a passing run actually proves, and make the failure and "could not check" codes explicit in the gate.
+- **Resources:** https://tla-ts.com/llms.txt, https://tla-ts.com/docs/limits.md, https://tla-ts.com/docs/invariants.md, https://www.npmjs.com/package/tla.
+- **Related / supersedes:** the scanner exit-code lesson below.
+
 ## 2026-12-17 - A scanner's exit code is the gate, not "not 2"
 
 - **When / trigger:** Wiring `unslop-anything` and `safe-anything` as quality gates.

@@ -24,6 +24,13 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   every push, PR and weekly, uploading SARIF to the Security tab, with a committed
   `.safe-anything-baseline.json` for the reviewed exceptions (documentation false positives and the
   privileged DinD daemon). *(github/workflows/security.yml, .safe-anything-baseline.json)*
+- **TLA-ts formal-verification gate for TypeScript projects.** The official `tla` skill
+  (`aidenybai/tla-ts`, vetted with safe-anything before install) and the `tla` CLI are available, and
+  `AGENTS.md` makes the gate mandatory: model the behavior, then
+  `npx tla "<models/*.ts>" -checkDeadlock -strictThrows -noTE -workers auto` must exit 0. Only `0` is a
+  pass, every documented failure code is listed, invariants/bounds/constraints/fairness may never be
+  weakened to pass, and a pass covers only the explored model within its bounds. `scripts/tla-ci.yml`
+  is the ready-to-copy workflow. *(AGENTS.md, README.md, scripts/tla-ci.yml)*
 
 ### Changed
 

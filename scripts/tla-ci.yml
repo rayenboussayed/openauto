@@ -1,0 +1,19 @@
+# TLA-ts formal-verification gate for TypeScript projects.
+# Copy to .github/workflows/tla.yml and point the glob at your models.
+# The `tla` skill (https://tla-ts.com/llms.txt) explains how to write them.
+name: tla
+
+on: [push, pull_request]
+
+jobs:
+  tla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      # Requires `tla` as a devDependency (lockfile-pinned); otherwise use:
+      #   npx -y tla@latest "models/*.ts" ...
+      - run: npm ci
+      - run: npx tla "models/*.ts" -checkDeadlock -strictThrows -noTE -workers auto
