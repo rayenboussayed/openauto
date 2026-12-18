@@ -1204,6 +1204,8 @@ a machine-wide guide for the agent — it teaches the agent how to work in its e
 - a design gate to run before coding and after deep investigation, plus project-level `AGENTS.md` / `README.md` /
   `CHANGELOG.md` / `LESSON.md` handoff rules
 - a `TODO.md`-first workflow that lists every task and subtask before work starts
+- a "Never stop never wait" working policy: long shell commands and subagents run in the background, every wait
+  is filled with the next independent step, nothing polls or busy-waits, and background writers stay isolated
 - scoped documentation rules: each meaningful subpath gets its own detailed `AGENTS.md` / `README.md` /
   `CHANGELOG.md` / `LESSON.md`, indexed from the root docs
 - a skill-routing index and how to discover/call MCP gateway tools in Code Mode

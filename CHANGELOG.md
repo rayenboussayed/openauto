@@ -31,6 +31,13 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   pass, every documented failure code is listed, invariants/bounds/constraints/fairness may never be
   weakened to pass, and a pass covers only the explored model within its bounds. `scripts/tla-ci.yml`
   is the ready-to-copy workflow. *(AGENTS.md, README.md, scripts/tla-ci.yml)*
+- **"Never stop never wait" working policy.** `AGENTS.md` now requires non-blocking operation: long
+  shell commands run in the background and subagents are always dispatched in the background, with
+  every wait filled by the next independent step; no polling, sleeping or rerunning a running
+  command; independent calls are batched; long bounded work is delegated with a contract and
+  background writers get an isolated worktree; every wait is capped and non-interactive; and the
+  agent stays resourceful (exhausts the environment before asking) and optimistic (closes every loop
+  before declaring done). *(AGENTS.md)*
 
 ### Changed
 

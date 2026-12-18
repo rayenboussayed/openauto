@@ -313,6 +313,46 @@ Skills: `code-review`, `knip-deadcode`.
 - State the goal and end state explicitly and completely — vague instructions get read narrowly. Say what
   "done" means, including what must be removed.
 
+### Never stop never wait
+
+The agent's default state is *working*, not *waiting*. Blocking is a bug: every wait must overlap
+with useful work or be handed to the harness, which wakes you when the result arrives.
+
+- **Never sit on a shell command.** Anything that can take more than a few seconds - installs,
+  builds, test suites, linters, scanners, docker builds/pulls, renders, bulk downloads - runs with
+  `background: true`. Keep working, and read its output when the completion notification arrives.
+  Foreground is only for quick commands whose output the very next step needs.
+- **Never wait for a subagent.** Subagents always run in the background: dispatch them and keep
+  working on non-overlapping tasks; each result arrives as a `<background-result>` message.
+- **Fill every wait.** While a command or subagent runs, plan or run the next independent step: read
+  the next file, draft the patch, prepare the tests, update the docs, start another independent check.
+  If nothing useful remains, end the turn with a one-line status - never idle.
+- **Never poll, sleep or busy-wait.** No `sleep`, no re-checking a running task, no "is it done yet?"
+  loops: results come back on their own. Do not rerun a backgrounded command because its output is
+  not visible yet - it is still running.
+- **Batch independent calls.** Issue independent tool calls in one block (or one `execute` script
+  with `Promise.allSettled`) instead of serializing them; chain only real dependencies.
+- **Stay honest about the critical path.** If the next step truly depends on a result, either run
+  that one command with a timeout, or background it and do independent work meanwhile - never both
+  idle and dependent.
+- **Delegate long, bounded work.** Full test suites, audits, migrations, research and log analysis
+  go to a background subagent with a contract: task, boundary, verification and the artifact it
+  must return. The main thread keeps the decisions and the merge.
+- **Isolate writers.** A background worker that may write files or run git gets its own
+  worktree/branch, is told so in its prompt, and is forbidden destructive or shared git commands.
+  Background means less visible, never less careful.
+- **Cap every wait.** Give foreground commands a timeout and non-interactive flags (`-y`, `--yes`,
+  `--no-pager`, `CI=1`, `GIT_TERMINAL_PROMPT=0`); a prompt or a hung process must never freeze the
+  session. If a step needs a human (login, 2FA, approval), hand it off and work elsewhere.
+- **Be resourceful first.** Before asking anything, exhaust the environment: the repo, installed
+  skills, MCP servers, docs servers, the web. Prefer the existing tool, skill, template or service
+  over a custom one; ask the user only for real decisions, credentials or actions you cannot
+  perform - never for "external sources" you could find or build yourself.
+- **Be optimistic and finish.** Assume the next step is possible, start with the smallest slice,
+  track open threads in `TODO.md`, and close every loop (result read, gate run, docs updated)
+  before declaring done. Perfectionism belongs in the final verification, not in waiting for ideal
+  conditions.
+
 ### TODO.md is the working plan
 
 Before any non-trivial work, create or update `TODO.md` in the active project root. It is the agent's
