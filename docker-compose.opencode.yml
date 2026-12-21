@@ -23,7 +23,7 @@ services:
       - mcp_config
     ports:
       - "127.0.0.1:${MCP_GATEWAY_PORT:-8200}:8080"
-    mem_limit: 4g
+    # mem_limit: 4g
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -43,7 +43,7 @@ services:
     networks:
       - docker-net
     mem_limit: 4g
-    pids_limit: 4096
+    # pids_limit: 4096
     healthcheck:
       test: ["CMD", "docker", "info"]
       interval: 10s
@@ -129,12 +129,12 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt:
       - no-new-privileges:true
-    ulimits:
-      nofile:
-        soft: 65536
-        hard: 65536
-    pids_limit: 4096
-    mem_limit: 8g
+    # ulimits:
+    #   nofile:
+    #     soft: 65536
+    #     hard: 65536
+    # pids_limit: 4096
+    # mem_limit: 8g
     restart: no
 
 secrets:

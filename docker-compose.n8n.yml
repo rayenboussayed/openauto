@@ -23,8 +23,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    pids_limit: 256
-    mem_limit: 1g
+    # pids_limit: 256
+    # mem_limit: 1g
 
   n8n:
     image: n8nio/n8n
@@ -63,8 +63,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
-    pids_limit: 512
-    mem_limit: 2g
+    # pids_limit: 512
+    # mem_limit: 2g
 
   searxng:
     image: ghcr.io/searxng/searxng:latest
@@ -81,8 +81,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
-    pids_limit: 256
-    mem_limit: 1g
+    # pids_limit: 256
+    # mem_limit: 1g
 
 volumes:
   n8n-data:
