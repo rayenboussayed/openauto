@@ -9,7 +9,7 @@
     },
   ],
   "plugins": [
-    "github:Xda1Dan/opencode-provider-retry#ad168dd635be13971ca6b0902bcf5198f1c94ffd",
+    "github:Xda1Dan/opencode-provider-retry",
     "@misakacloud/opencode-auto-retry@0.1.3",
   ],
   "websearch": {
