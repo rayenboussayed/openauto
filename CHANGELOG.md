@@ -12,6 +12,12 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Added
 
+- **Autoheal sidecar.** `willfarrell/autoheal` runs from the shared `docker-compose.health.yml`, which the
+  Makefile appends to every stack (`AUTOHEAL_CONTAINER_LABEL: all`), and restarts any container whose healthcheck
+  turns `unhealthy` - the gap plain Docker leaves, since a restart policy only acts on process exit. It mounts
+  the host Docker socket (trusted, like the gateway's control-plane access), drops all capabilities, and carries
+  `restart: unless-stopped` itself. *(docker-compose.health.yml, Makefile, README.md)*
+
 - **Quality-bar skills: `unslop-anything` and `safe-anything`.** Both are installed user-wide for
   OpenCode under `~/.agents/skills/` (persisted, kept current by the container-start skills update)
   and enforced by `AGENTS.md`: UI work must go through the unslop skill flow and the detector must

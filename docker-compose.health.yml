@@ -1,0 +1,22 @@
+# Autoheal sidecar, shared by every stack (the Makefile appends this file to
+# every compose invocation). Docker's restart policies only act on a process
+# exit; a container whose healthcheck reports `unhealthy` is never restarted
+# by the daemon itself. autoheal watches the host daemon and restarts them.
+#
+# It watches EVERY container on the daemon (AUTOHEAL_CONTAINER_LABEL: all),
+# so a single instance covers all stacks. It mounts the host Docker socket -
+# root-equivalent access, the same trust boundary as the MCP gateway's
+# control plane (see README security notes).
+name: opencode-docker
+
+services:
+  autoheal:
+    image: willfarrell/autoheal
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: all
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

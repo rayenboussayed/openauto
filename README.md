@@ -168,13 +168,13 @@ make run
 Or, without `make` (this is the command `make run` wraps):
 
 ```bash
-docker compose -f docker-compose.opencode.yml -f docker-compose.n8n.yml up
+docker compose -f docker-compose.opencode.yml -f docker-compose.n8n.yml -f docker-compose.health.yml up
 ```
 
 The first run downloads a few GB and can take a few minutes. When you see the server start, open
 **http://localhost:4000**.
 
-**What just happened?** Six containers started:
+**What just happened?** Seven containers started:
 
 - **OpenCode** — the agent and its web UI, on http://localhost:4000.
 - **The MCP gateway** — starts and manages ~19 catalog tool servers for the agent (roughly 260 tools: browsers, docs, GitHub…).
@@ -182,6 +182,7 @@ The first run downloads a few GB and can take a few minutes. When you see the se
 - **PostgreSQL** — n8n's database (workflows, credentials, executions). Internal only.
 - **SearXNG** — a private web-search backend for n8n. Internal only.
 - **Docker daemon (DinD)** — a private Docker daemon for the agent's builds and test containers. Not your host Docker.
+- **autoheal** — restarts any container whose healthcheck reports `unhealthy` (plain Docker never does). Internal only.
 
 Sign in with username `opencode` and your password. If you didn't set one, OpenCode generates a new random password
 every start; find it with:
@@ -259,7 +260,7 @@ in sync). See [Docker in Docker](#docker-in-docker-dind).
 
 ## Commands
 
-`make run` is the normal choice: it starts all six containers. Every `run` target first executes the `pull`
+`make run` is the normal choice: it starts all seven containers. Every `run` target first executes the `pull`
 prerequisite: `git pull --ff-only` (latest committed config) followed by `docker compose pull` (latest tagged images).
 A dirty working tree or a non-fast-forward pull stops the run instead of starting a stale stack — commit or stash
 first. `make run-opencode` and `make run-n8n` scope the compose pull to that stack only. `make run-clean` does the same
@@ -270,14 +271,14 @@ pull, then rebuilds the local image.
 | `make pull` | `git pull --ff-only`, then `docker compose $COMPOSE pull` |
 | `make run` | pull, then `docker compose $COMPOSE up` |
 | `make run-clean` | pull, build, then `… up` |
-| `make run-android` | pull, then `docker compose --profile android -f docker-compose.opencode.yml -f docker-compose.android.yml up` (Android kit + emulator) |
-| `make run-ios` | pull, then `docker compose --profile ios -f docker-compose.opencode.yml -f docker-compose.ios.yml up` (experimental macOS-in-Docker) |
+| `make run-android` | pull, then `docker compose --profile android -f docker-compose.opencode.yml -f docker-compose.health.yml -f docker-compose.android.yml up` (Android kit + emulator) |
+| `make run-ios` | pull, then `docker compose --profile ios -f docker-compose.opencode.yml -f docker-compose.health.yml -f docker-compose.ios.yml up` (experimental macOS-in-Docker) |
 | `make build-android` / `make build-ios` | build the opencode image with the respective kit enabled |
 | `make build` | `… build --pull --no-cache` |
 | `make down` | `… down --remove-orphans` |
 | `make clean` | `… down --rmi local --remove-orphans` |
 
-Here `$COMPOSE` is `-f docker-compose.opencode.yml -f docker-compose.n8n.yml`. Data lives in named
+Here `$COMPOSE` is `-f docker-compose.opencode.yml -f docker-compose.n8n.yml -f docker-compose.health.yml`. Data lives in named
 volumes, so none of these delete your sessions or workspace. Ctrl+C stops a foreground run, after which the Makefile
 runs its cleanup target (even if the run failed). If you aren't in the `docker` group, run make with `sudo` (e.g.
 `sudo make run`) — the Makefile itself never adds sudo. Note `make run-clean` runs `clean` on exit, which removes the
@@ -328,13 +329,14 @@ new base versions on `make build` or `make run-clean`.
 ### Local Compose overrides (`docker-compose.custom.yml`)
 
 Drop a `docker-compose.custom.yml` in the repo root to override any service in the stack — `opencode`,
-`mcp-gateway`, `docker`, `n8n`, `postgres`, `searxng` (`mcp-gateway`/`docker`/`opencode` come from
-`docker-compose.opencode.yml`; `n8n`/`postgres`/`searxng` from `docker-compose.n8n.yml`; `make run` starts six
+`mcp-gateway`, `docker`, `n8n`, `postgres`, `searxng`, `autoheal` (`mcp-gateway`/`docker`/`opencode` come from
+`docker-compose.opencode.yml`; `autoheal` from `docker-compose.health.yml`; `n8n`/`postgres`/`searxng` from
+`docker-compose.n8n.yml`; `make run` starts seven
 containers, `make run-opencode`/`run-n8n` start fewer) — without touching the tracked core files. It is **gitignored** and **`.dockerignore`d** (kept out of the
 `opencode` build context); nothing in it is committed. Create `docker-compose.custom.yml` yourself (a bare
 `services: {}` is a valid no-op starter); when it's absent, nothing changes.
 
-`make` applies it **last**, so it wins over `docker-compose.opencode.yml` + `docker-compose.n8n.yml`, for `make run`,
+`make` applies it **last**, so it wins over `docker-compose.opencode.yml` + `docker-compose.n8n.yml` + `docker-compose.health.yml`, for `make run`,
 `run-opencode`, `run-n8n`, `run-clean`, `run-opencode-clean`, `run-n8n-clean`, `make pull`, `make build`, `make down`,
 and `make clean`. Core uses explicit `-f`, which disables
 Compose's automatic `docker-compose.override.yml` and `COMPOSE_FILE`; `opendocker`, if it's a wrapper, must go through
@@ -395,7 +397,7 @@ credentials (`config --quiet`, `-q`; plain `config` can print secrets; `config -
 missing-variable warnings may name variables; `config --quiet` validates the model only, not daemon `external:`
 networks or volume source; note `make` appends `-f custom` via `wildcard`, this manual form requires the file to
 exist — drop `-f docker-compose.custom.yml` if absent): `docker compose
--f docker-compose.opencode.yml -f docker-compose.n8n.yml -f docker-compose.custom.yml config --quiet`.
+-f docker-compose.opencode.yml -f docker-compose.n8n.yml -f docker-compose.health.yml -f docker-compose.custom.yml config --quiet`.
 
 ### OpenCode Console and OpenCode Go
 
@@ -748,7 +750,7 @@ ready when OpenCode connects. The wait defaults to 300 seconds (`MCP_WAIT_SECOND
 
 ```bash
 # already done for you by `make run`; shown here for reference
-docker compose -f docker-compose.opencode.yml -f docker-compose.n8n.yml up
+docker compose -f docker-compose.opencode.yml -f docker-compose.n8n.yml -f docker-compose.health.yml up
 ```
 
 **Finding the tools.** OpenCode uses Code Mode by default, so catalog tools are not in the plain tool list. Use
