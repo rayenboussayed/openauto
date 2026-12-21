@@ -50,7 +50,7 @@ services:
       start_period: 60s
     mem_limit: 6g
     cpus: 4
-    restart: no
+    restart: unless-stopped
     depends_on:
       opencode:
         condition: service_started

@@ -55,7 +55,7 @@ services:
       - macos-data:/storage
     mem_limit: 12g
     stop_grace_period: 2m
-    restart: no
+    restart: unless-stopped
 
 volumes:
   macos-data:

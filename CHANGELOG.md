@@ -89,11 +89,14 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
-- **Restart policy: services self-heal instead of staying dead.** `mcp-gateway`, `docker` and `opencode` in
-  `docker-compose.opencode.yml` now use `restart: unless-stopped` instead of `restart: no`. This reverses the
+- **Restart policy: services self-heal instead of staying dead.** Every service in every Compose stack -
+  `mcp-gateway`, `docker` and `opencode` in `docker-compose.opencode.yml`, the `postgres`/`n8n`/`searxng`
+  hardening anchor in `docker-compose.n8n.yml`, the Android emulator and the macOS VM - now uses
+  `restart: unless-stopped` instead of `restart: no`. This reverses the
   2026-12-12 "fail visibly" decision at the user's request: a crashed service comes back on its own, while the
   first failure is still readable in the logs. Healthcheck failures still never trigger a restart in plain Docker
-  (only process exit does). *(docker-compose.opencode.yml, LESSON.md)*
+  (only process exit does). *(docker-compose.opencode.yml, docker-compose.n8n.yml, docker-compose.android.yml,
+  docker-compose.ios.yml, LESSON.md)*
 
 - **Scoped documentation hierarchy.** `AGENTS.md` now requires each meaningful subpath/scope/namespace to carry its
   own `AGENTS.md`, `README.md`, `CHANGELOG.md` and `LESSON.md`, with the root documents acting as the index and the

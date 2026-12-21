@@ -426,10 +426,10 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Resources:** Docker restart-policy docs, `docker-compose.opencode.yml`, commit `c875eaa`.
 - **Related / supersedes:** none.
 
-**Addendum 2026-12-21 - reversed to `restart: unless-stopped` at the user's request.** A crashed service should
-self-heal instead of leaving the stack dead. The original concern (hiding crash loops) is covered by reading the
-first failure in the logs while the policy retries; note that healthcheck failures still never trigger a restart
-in plain Docker - see the I/O-starvation lesson.
+**Addendum 2026-12-21 - reversed to `restart: unless-stopped` at the user's request.** Every service in every
+Compose stack self-heals again instead of leaving the stack dead. The original concern (hiding crash loops) is
+covered by reading the first failure in the logs while the policy retries; note that healthcheck failures still
+never trigger a restart in plain Docker - see the I/O-starvation lesson.
 
 ## 2026-12-12 - Example configuration is part of the interface
 
