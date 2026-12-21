@@ -426,6 +426,11 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Resources:** Docker restart-policy docs, `docker-compose.opencode.yml`, commit `c875eaa`.
 - **Related / supersedes:** none.
 
+**Addendum 2026-12-21 - reversed to `restart: unless-stopped` at the user's request.** A crashed service should
+self-heal instead of leaving the stack dead. The original concern (hiding crash loops) is covered by reading the
+first failure in the logs while the policy retries; note that healthcheck failures still never trigger a restart
+in plain Docker - see the I/O-starvation lesson.
+
 ## 2026-12-12 - Example configuration is part of the interface
 
 - **When / trigger:** `.env.example` disappeared in a Makefile refactor.
@@ -561,3 +566,21 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Prevention:** For any plugin config entry, check `npm view <name>` (does it exist?) and the peer dependency (`@opencode/plugin` = V2, `@opencode-ai/plugin` = V1) before writing it.
 - **Resources:** https://opencode.ai/docs/build/plugins/migrate-v1, https://opencode.ai/docs/plugins, npm registry metadata for the named packages.
 - **Related / supersedes:** the TLA-ts skill-source scan lesson (third-party agent content is scanned before install).
+
+## 2026-12-21 - An unhealthy container is not a failed container: check I/O starvation first
+
+- **When / trigger:** `opencode-docker-opencode-1` stayed `Up` but `unhealthy` (`FailingStreak=9`, health log `Health check exceeded timeout (5s)`), and `/api/info` was unreachable from the host and from a manual `docker exec` curl that hung for over 30s.
+- **Why it matters:** It reads as "the server failed many times and never restarts", but a restart would not help: the server process was alive, only starved. Restart loops would hide the real cause and add load.
+- **What to solve:** Distinguish a dead process from a live but starved one before touching restart policy or the app.
+- **Investigation:**
+  1. `docker inspect` -> `RestartCount=0`, `OOMKilled=false`, no die events for 3h; the only events were healthcheck execs timing out every ~35s.
+  2. `docker top` -> the `opencode` process was in state `D` with wchan `balance_dirty_pages` (the kernel throttling dirty-page writeback).
+  3. `cat /proc/pressure/io` -> `full avg10=98` (the whole host was I/O-starved); btrfs flush kworkers and `btrfs-transaction` were in `D` too.
+  4. Top writers: baloo_file 10.6GB, a video render, `cargo test`/rustc, the opencode-pty daemon, MCP npm children, plus the container itself. Docker's data-root and all volumes live on `/mnt/hdd` = a spinning WD10EZEX HDD (btrfs, `ROTA=1`).
+  5. Later the same exec returned `http=401` / `root=200`: the server had been correct all along.
+- **Root cause:** Host-wide disk I/O saturation from many concurrent heavy writers on an HDD-backed Docker data-root; the server was blocked in dirty-page throttling, not crashed.
+- **Solution:** Healthcheck relaxed to `--interval=60s --timeout=30s --start-period=120s`; `restart: unless-stopped` for crash recovery (health failures still never restart); baloo indexing suspended; disk-heavy jobs must not run concurrently.
+- **Verification:** `docker inspect` shows the new healthcheck and restart policy; `docker compose config -q` passes; the server answers 401/200 once scheduled.
+- **Prevention:** Before blaming an app for "unhealthy", read the process state (`D` vs `S`) and `/proc/pressure/io`; treat disk-heavy jobs as a shared lease like CPU-heavy benchmarks; keep Docker's data-root off the HDD.
+- **Resources:** `/proc/pressure/io`, `/proc/<pid>/wchan`, `docker inspect` health log, `docker top`, `lsblk -d -o NAME,ROTA`.
+- **Related / supersedes:** supersedes the restart-policy part of the 2026-12-12 lesson (addendum there).

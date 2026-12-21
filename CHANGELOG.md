@@ -89,6 +89,12 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
+- **Restart policy: services self-heal instead of staying dead.** `mcp-gateway`, `docker` and `opencode` in
+  `docker-compose.opencode.yml` now use `restart: unless-stopped` instead of `restart: no`. This reverses the
+  2026-12-12 "fail visibly" decision at the user's request: a crashed service comes back on its own, while the
+  first failure is still readable in the logs. Healthcheck failures still never trigger a restart in plain Docker
+  (only process exit does). *(docker-compose.opencode.yml, LESSON.md)*
+
 - **Scoped documentation hierarchy.** `AGENTS.md` now requires each meaningful subpath/scope/namespace to carry its
   own `AGENTS.md`, `README.md`, `CHANGELOG.md` and `LESSON.md`, with the root documents acting as the index and the
   nearest scope owning local details. It also reconciles `LESSON.md` as the canonical lesson filename. This repository
@@ -139,6 +145,10 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Fixed
 
+- **Opencode healthcheck too strict under disk load.** The `opencode` healthcheck (`curl :4000/api/info`) had a
+  5s timeout, so a live server stuck in `D` state (`balance_dirty_pages`) under host-wide I/O saturation was
+  marked unhealthy over and over. It now runs every 60s with a 30s timeout and a 120s start period.
+  *(Dockerfile)*
 - **DinD cold-start healthcheck window too short for a populated `dind-data` volume.** A default
   `make run-clean` built fine (kits off, no sibling services created) but DinD was declared unhealthy
   while restoring persisted containers (~2 min), so `opencode` never started and the trap tore the stack

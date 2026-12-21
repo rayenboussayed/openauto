@@ -27,7 +27,7 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    restart: no
+    restart: unless-stopped
 
   docker:
     image: docker:dind
@@ -52,7 +52,7 @@ services:
       # minutes; the window must exceed it or opencode never starts.
       retries: 30
       start_period: 90s
-    restart: no
+    restart: unless-stopped
 
   opencode:
     build:
@@ -135,7 +135,7 @@ services:
     #     hard: 65536
     # pids_limit: 4096
     # mem_limit: 8g
-    restart: no
+    restart: unless-stopped
 
 secrets:
   mcp_secrets:

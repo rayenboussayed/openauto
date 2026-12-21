@@ -228,7 +228,7 @@ ENV LANG=C.UTF-8 \
 
 WORKDIR /home/opencode/workspace
 EXPOSE 4000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+HEALTHCHECK --interval=60s --timeout=30s --start-period=120s \
     CMD curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4000/api/info | grep -qE "^(200|401)$"
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/opencode-entrypoint.sh"]
 CMD ["opencode", "--log-level", "all", "serve", "--hostname", "0.0.0.0", "--port", "4000"]
