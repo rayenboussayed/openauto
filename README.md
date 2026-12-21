@@ -667,8 +667,9 @@ changes.
   the config path when it is not in the workspace root, or add a project-level server with `cwd` and
   `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.jsonc)*
 
-- **Retry plugins are V2-only.** `opencode.jsonc` loads `Xda1Dan/opencode-provider-retry` (pinned to a commit: it is
-  not on npm, so pinning keeps startup reproducible and updates deliberate) and `@misakacloud/opencode-auto-retry@0.1.3`.
+- **Retry plugins are V2-only.** `opencode.jsonc` loads `Xda1Dan/opencode-provider-retry` (not on npm, so it is
+  referenced from GitHub; a bare reference stays on the installed version and updates via `opencode plugin update`)
+  and `@misakacloud/opencode-auto-retry@0.1.3`.
   provider-retry retries transient provider failures in place with exponential backoff and jitter, honors `Retry-After`
   for rate limits only (a gateway's blanket header on a 5xx must not stretch a 2 s backoff to a minute), fails fast on
   quota/billing/auth/context overflow, and wakes a dead session with a synthetic message once OpenCode's own attempts
@@ -1057,7 +1058,7 @@ no rebuild is needed. The same `opencode.jsonc` is baked into the image as `/etc
 doesn't depend on the mount. The gateway URL comes from `MCP_GATEWAY_URL` so the same file works inside the container
 and on the host CLI.
 
-The same file also loads the retry plugins: `github:Xda1Dan/opencode-provider-retry` (pinned to a commit) retries
+The same file also loads the retry plugins: `github:Xda1Dan/opencode-provider-retry` retries
 transient provider failures in place with backoff and resumes dead sessions with a synthetic message, and
 `@misakacloud/opencode-auto-retry` sends one visible continuation when a provider content filter ends a turn. The
 latter reads its rules from `auto-retry.jsonc`, not from `opencode.jsonc`; because the plugin is loaded system-wide,
