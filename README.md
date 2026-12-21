@@ -667,6 +667,17 @@ changes.
   the config path when it is not in the workspace root, or add a project-level server with `cwd` and
   `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.jsonc)*
 
+- **Retry plugins are V2-only.** `opencode.jsonc` loads `Xda1Dan/opencode-provider-retry` (pinned to a commit: it is
+  not on npm, so pinning keeps startup reproducible and updates deliberate) and `@misakacloud/opencode-auto-retry@0.1.3`.
+  provider-retry retries transient provider failures in place with exponential backoff and jitter, honors `Retry-After`
+  for rate limits only (a gateway's blanket header on a 5xx must not stretch a 2 s backoff to a minute), fails fast on
+  quota/billing/auth/context overflow, and wakes a dead session with a synthetic message once OpenCode's own attempts
+  run out. auto-retry only acts on `provider.content-filter` and needs its own rules file; because the plugin is loaded
+  system-wide, the rules live in the global `~/.config/opencode/auto-retry.jsonc` instead of one project's `.opencode/`.
+  The popular `opencode-sticky-retry` was dropped: it implements the V1 plugin API and V1 plugins do not run in V2.
+  Both plugin sources were scanned with safe-anything before being configured. *(opencode.jsonc,
+  ~/.config/opencode/auto-retry.jsonc)*
+
 - **Rust + fast-anything (free, optimize-first).** Both are free (`rustup` stable + `@el4cteo/fast-anything`
   MIT/Apache-2.0 prebuilt npm binary, pinned via `FAST_ANYTHING_VERSION`). Rust is needed only to `port`/`verify`,
   not to install or `scan`. The toolchain lives system-wide (`RUSTUP_HOME=/usr/local/rustup`,
@@ -1037,7 +1048,7 @@ names if you enable both.
 ## Universal config
 
 `opencode.jsonc` in the repo root is mounted read-only over the image's system config, `/etc/opencode/opencode.jsonc`.
-OpenCode accepts JSON and JSONC (comments/trailing commas) at that path; the file currently ships as plain JSON.
+OpenCode accepts JSON and JSONC (comments/trailing commas) at that path; the file uses JSONC.
 The system config is machine-wide and outranks the global and project configs, so it applies to every project and
 can't be loosened by them. It allows every tool action (`action: *`, `effect: allow`) and keeps the `instructions`
 entry that loads `AGENTS.md`. The broad rule also overrides the default prompts for `.env` files — keep it. Config
@@ -1045,6 +1056,30 @@ edits hot-reload, and the mount means
 no rebuild is needed. The same `opencode.jsonc` is baked into the image as `/etc/opencode/opencode.jsonc`, so the behavior
 doesn't depend on the mount. The gateway URL comes from `MCP_GATEWAY_URL` so the same file works inside the container
 and on the host CLI.
+
+The same file also loads the retry plugins: `github:Xda1Dan/opencode-provider-retry` (pinned to a commit) retries
+transient provider failures in place with backoff and resumes dead sessions with a synthetic message, and
+`@misakacloud/opencode-auto-retry` sends one visible continuation when a provider content filter ends a turn. The
+latter reads its rules from `auto-retry.jsonc`, not from `opencode.jsonc`; because the plugin is loaded system-wide,
+its rules live in the global `~/.config/opencode/auto-retry.jsonc` so they apply to every project:
+
+```jsonc
+{
+  "enabled": true,
+  "rules": [
+    {
+      "models": ["*/*"],
+      "errors": ["Provider blocked the response", "content filter", "content policy"],
+      "prompt": "Continue.",
+      "maxRetries": 3,
+      "delayMs": 2000,
+    },
+  ],
+}
+```
+
+`opencode-sticky-retry` is **not** configured: it is a V1-only plugin and V1 plugin implementations do not run in
+OpenCode V2.
 
 ## Quality-bar skills (unslop-anything, safe-anything, tla)
 

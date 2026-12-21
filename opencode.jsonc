@@ -1,21 +1,23 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": [
-    "/etc/opencode/AGENTS.md"
-  ],
+  "instructions": ["/etc/opencode/AGENTS.md"],
   "permissions": [
     {
       "action": "*",
       "resource": "*",
-      "effect": "allow"
-    }
+      "effect": "allow",
+    },
+  ],
+  "plugins": [
+    "github:Xda1Dan/opencode-provider-retry#ad168dd635be13971ca6b0902bcf5198f1c94ffd",
+    "@misakacloud/opencode-auto-retry@0.1.3",
   ],
   "websearch": {
-    "provider": "random"
+    "provider": "random",
   },
   "mcp": {
     "timeout": {
-      "startup": 60000
+      "startup": 60000,
     },
     "servers": {
       "docker-gateway": {
@@ -24,18 +26,18 @@
         "oauth": false,
         "timeout": {
           "startup": 120000,
-          "catalog": 120000
-        }
+          "catalog": 120000,
+        },
       },
       "gh_grep": {
         "type": "remote",
         "url": "https://mcp.grep.app",
-        "oauth": false
+        "oauth": false,
       },
       "cloudflare-docs": {
         "type": "remote",
         "url": "https://docs.mcp.cloudflare.com/mcp",
-        "oauth": false
+        "oauth": false,
       },
       // "voicebox": {
       //   "type": "remote",
@@ -47,71 +49,51 @@
       // },
       "astryx": {
         "type": "remote",
-        "url": "https://astryx.atmeta.com/mcp"
+        "url": "https://astryx.atmeta.com/mcp",
       },
       "motion": {
         "type": "remote",
-        "url": "https://mcp.motion.dev"
+        "url": "https://mcp.motion.dev",
       },
       "pmndrs": {
         "type": "remote",
-        "url": "https://docs.pmnd.rs/api/mcp"
+        "url": "https://docs.pmnd.rs/api/mcp",
       },
       "appllama": {
         "type": "remote",
         "url": "https://mcp.appllama.io/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "atlassian": {
         "type": "remote",
         "url": "https://mcp.atlassian.com/v2/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "cloudflare": {
         "type": "remote",
         "url": "https://mcp.cloudflare.com/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "eslint": {
         "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "@eslint/mcp@latest"
-        ]
+        "command": ["npx", "-y", "@eslint/mcp@latest"],
       },
       "fast-anything": {
         "type": "local",
-        "command": [
-          "fast-anything",
-          "mcp"
-        ],
-        "disabled": true
+        "command": ["fast-anything", "mcp"],
+        "disabled": true,
       },
       "browse": {
         "type": "local",
-        "command": [
-          "browse",
-          "mcp"
-        ]
+        "command": ["browse", "mcp"],
       },
       "drizzle": {
         "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "drizzle-kit@rc",
-          "mcp"
-        ]
+        "command": ["npx", "-y", "drizzle-kit@rc", "mcp"],
       },
       "safe-anything": {
         "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "safe-anything@latest",
-          "mcp"
-        ]
+        "command": ["npx", "-y", "safe-anything@latest", "mcp"],
       },
       // Mobile kits: disabled by default. To use, remove "disabled": true AND
       // rebuild with ANDROID_KIT=1 and/or IOS_KIT=1 (make build-android/build-ios);
@@ -119,79 +101,68 @@
       // overlays gate only the sibling emulator/macOS services (profiles).
       "maestro": {
         "type": "local",
-        "command": [
-          "maestro",
-          "mcp"
-        ],
-        "disabled": true
+        "command": ["maestro", "mcp"],
+        "disabled": true,
       },
       "mobile-mcp": {
         "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "@mobilenext/mobile-mcp@latest"
-        ],
-        "disabled": true
+        "command": ["npx", "-y", "@mobilenext/mobile-mcp@latest"],
+        "disabled": true,
       },
       "appium-mcp": {
         "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "appium-mcp@latest"
-        ],
-        "disabled": true
+        "command": ["npx", "-y", "appium-mcp@latest"],
+        "disabled": true,
       },
       "figma": {
         "type": "remote",
         "url": "https://mcp.figma.com/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "linear": {
         "type": "remote",
         "url": "https://mcp.linear.app/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "neon": {
         "type": "remote",
         "url": "https://mcp.neon.tech/mcp?readonly=true",
-        "disabled": true
+        "disabled": true,
       },
       "notion": {
         "type": "remote",
         "url": "https://mcp.notion.com/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "posthog": {
         "type": "remote",
         "url": "https://mcp.posthog.com/mcp",
         "oauth": false,
         "headers": {
-          "Authorization": "Bearer {env:POSTHOG_PERSONAL_API_KEY}"
+          "Authorization": "Bearer {env:POSTHOG_PERSONAL_API_KEY}",
         },
-        "disabled": true
+        "disabled": true,
       },
       "sentry": {
         "type": "remote",
         "url": "https://mcp.sentry.dev/mcp",
-        "disabled": true
+        "disabled": true,
       },
       "stripe": {
         "type": "remote",
         "url": "https://mcp.stripe.com",
-        "disabled": true
+        "disabled": true,
       },
       "supabase": {
         "type": "remote",
         "url": "https://mcp.supabase.com/mcp?read_only=true",
-        "disabled": true
+        "disabled": true,
       },
       "vercel": {
         "type": "remote",
         "url": "https://mcp.vercel.com",
-        "disabled": true
-      }
-    }
-  }
+        "disabled": true,
+      },
+    },
+  },
 }

@@ -527,3 +527,37 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Related / supersedes:** the `.env` kit-flags lesson above.
 
 **Addendum 2026-12-15 — the recurrence was a subnet collision, not the probe.** The next cold start passed the (widened) Compose healthcheck — DinD Healthy — yet the entrypoint's `docker info` probe timed out for 180s, and a warm restart failed identically, ruling out load. Root cause: host `docker-net` had been reallocated `172.18.0.0/16`, identical to DinD-internal `iradable-net`. Inside DinD's netns, the nested dockerd's raw-table anti-spoof rule `ip daddr 172.18.0.2 iifname != "br-54edf612986b" drop` (557 packets) matched the host-assigned DinD IP, blackholing all TCP to `:2375` while ARP and gateway pings still worked. Diagnosis path: host bridge/FDB correct → host nft FORWARD counters 0 for the bridge → read DinD's own nft ruleset via privileged `nsenter -t <dind-pid> -n nft list ruleset`. Fix: pin both Compose networks outside the `172.16.0.0/12` default pool (`10.200.0.0/16`, `10.201.0.0/16`); entrypoint probe switched to cheap `GET /_ping` with the last error logged (probe output had been discarded, slowing diagnosis). Verified over two cold down/up cycles. Prevention: treat address pools as a shared namespace across the DinD boundary — pin host subnets outside the nested default pool, and when container↔container traffic dies while ARP/gateway work, suspect same-subnet raw drops in the *receiving* netns before blaming probes or load.
+
+## 2026-12-21 - A plugin name is not a plugin: check the runtime's API generation and the package's existence
+
+- **When / trigger:** `opencode.jsonc` listed `opencode-sticky-retry` and `opencode-auto-retry`. On this OpenCode v2.6.5 runtime the first cannot load and the second does not exist as a bare npm package.
+- **Why it matters:** A configured-but-unloadable plugin is silent until the log shows it, and a non-existent package fails install in the background. Either way the resilience the config promises is missing while the config looks correct.
+- **What to solve:** Before configuring a plugin, verify that the package exists under that exact name and that its implementation targets the installed OpenCode generation.
+- **Investigation:**
+  1. `opencode --version` → v2.6.5; the V2 plugin API is `@opencode/plugin` with `Plugin.define`, while V1 used `@opencode-ai/plugin` and a function-style default export.
+  2. Registry lookup: `opencode-sticky-retry@0.3.0` exists but its peer dep is `@opencode-ai/plugin` and its default export is a bare `async (ctx, options) => {}`; `opencode-auto-retry` is a 404, only `@misakacloud/opencode-auto-retry` exists.
+  3. The official migration doc states it explicitly: "V1 plugin implementations do not run in V2."
+  4. Alternatives were checked the same way: `opencode-retry-forever` and `opencode-auto-fallback` are also `@opencode-ai/plugin` (V1), while `Xda1Dan/opencode-provider-retry`, `E-Neo/opencode-auto-retry` and `@max10240/opencode-plugin-retry` depend on `@opencode/plugin` (V2).
+- **Root cause:** Plugin names were taken at face value: "opencode-retry" sounds generation-neutral, and an unqualified name was assumed to be an npm package.
+- **Solution:** Replaced sticky-retry with the V2 `opencode-provider-retry` (pinned commit), pinned `@misakacloud/opencode-auto-retry@0.1.3`, and put its rules in the global `auto-retry.jsonc`. Both sources scanned clean with safe-anything before configuration.
+- **Verification:** Package tarballs inspected for export shape and peer deps; `opencode debug config` parses the edited config; safe-anything exit 0 on both plugin sources.
+- **Prevention:** For any plugin config entry, check `npm view <name>` (does it exist?) and the peer dependency (`@opencode/plugin` = V2, `@opencode-ai/plugin` = V1) before writing it.
+- **Resources:** https://opencode.ai/docs/build/plugins/migrate-v1, https://opencode.ai/docs/plugins, npm registry metadata for the named packages.
+- **Related / supersedes:** the TLA-ts skill-source scan lesson (third-party agent content is scanned before install).
+
+## 2026-12-21 - A plugin name is not a plugin: check the runtime's API generation and the package's existence
+
+- **When / trigger:** `opencode.jsonc` listed `opencode-sticky-retry` and `opencode-auto-retry`. On this OpenCode v2.6.5 runtime the first cannot load and the second does not exist as a bare npm package.
+- **Why it matters:** A configured-but-unloadable plugin is silent until the log shows it, and a non-existent package fails install in the background. Either way the resilience the config promises is missing while the config looks correct.
+- **What to solve:** Before configuring a plugin, verify that the package exists under that exact name and that its implementation targets the installed OpenCode generation.
+- **Investigation:**
+  1. `opencode --version` → v2.6.5; the V2 plugin API is `@opencode/plugin` with `Plugin.define`, while V1 used `@opencode-ai/plugin` and a function-style default export.
+  2. Registry lookup: `opencode-sticky-retry@0.3.0` exists but its peer dep is `@opencode-ai/plugin` and its default export is a bare `async (ctx, options) => {}`; `opencode-auto-retry` is a 404, only `@misakacloud/opencode-auto-retry` exists.
+  3. The official migration doc states it explicitly: "V1 plugin implementations do not run in V2."
+  4. Alternatives were checked the same way: `opencode-retry-forever` and `opencode-auto-fallback` are also `@opencode-ai/plugin` (V1), while `Xda1Dan/opencode-provider-retry`, `E-Neo/opencode-auto-retry` and `@max10240/opencode-plugin-retry` depend on `@opencode/plugin` (V2).
+- **Root cause:** Plugin names were taken at face value: "opencode-retry" sounds generation-neutral, and an unqualified name was assumed to be an npm package.
+- **Solution:** Replaced sticky-retry with the V2 `opencode-provider-retry` (pinned commit), pinned `@misakacloud/opencode-auto-retry@0.1.3`, and put its rules in the global `auto-retry.jsonc`. Both sources scanned clean with safe-anything before configuration.
+- **Verification:** Package tarballs inspected for export shape and peer deps; `opencode debug config` parses the edited config; safe-anything exit 0 on both plugin sources.
+- **Prevention:** For any plugin config entry, check `npm view <name>` (does it exist?) and the peer dependency (`@opencode/plugin` = V2, `@opencode-ai/plugin` = V1) before writing it.
+- **Resources:** https://opencode.ai/docs/build/plugins/migrate-v1, https://opencode.ai/docs/plugins, npm registry metadata for the named packages.
+- **Related / supersedes:** the TLA-ts skill-source scan lesson (third-party agent content is scanned before install).

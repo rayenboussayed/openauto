@@ -38,6 +38,13 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   background writers get an isolated worktree; every wait is capped and non-interactive; and the
   agent stays resourceful (exhausts the environment before asking) and optimistic (closes every loop
   before declaring done). *(AGENTS.md)*
+- **Retry plugins for provider failures.** `opencode.jsonc` now loads `Xda1Dan/opencode-provider-retry`
+  (pinned commit `ad168dd`) and `@misakacloud/opencode-auto-retry@0.1.3`, both V2 plugins scanned clean
+  with safe-anything. provider-retry replaces `opencode-sticky-retry`, which is V1-only and cannot run
+  in OpenCode V2: it retries transient provider failures in place with backoff and jitter, honors
+  rate-limit `Retry-After`, fails fast on quota/billing/auth/context overflow, and auto-resumes dead
+  sessions with a synthetic message. auto-retry continues content-filter stops using rules in the
+  global `~/.config/opencode/auto-retry.jsonc`. *(opencode.jsonc, README.md)*
 
 ### Changed
 
