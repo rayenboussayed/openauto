@@ -8,6 +8,34 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 > Learner-facing eLearning lessons use the LESSON.md format at https://lesson.md/LESSON.md.
 > Engineering lessons use the template in `AGENTS.md` under “Lesson entry template”.
 
+## 2026-12-23 - cap_drop ALL breaks tini's signal forwarding across a uid boundary
+
+- **When / trigger:** Every stop of the OpenCode container printed
+  `[FATAL tini (1)] Unexpected error when forwarding signal: 'Operation not permitted'`.
+- **Why it matters:** tini exits `1` without delivering the signal, so the server is SIGKILLed by the cgroup
+  teardown instead of shutting down gracefully (no clean SQLite close/WAL checkpoint, sessions cut mid-write).
+  The FATAL line looks cosmetic, but every stop was a hard kill.
+- **What to solve:** Give tini the capability it needs to signal the workload, without re-opening the rest of
+  the capability set.
+- **Investigation:**
+  1. tini is PID 1 as root (`ENTRYPOINT ["/usr/bin/tini", "-g", "--", ...]`) while the entrypoint re-execs itself
+     via `setpriv` as `opencode` (uid 1000), so every supervised process runs under a different uid.
+  2. The service runs with `cap_drop: [ALL]` plus `cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]`.
+  3. tini's `wait_and_forward_signal` calls `kill(-child_pid, sig)`; the kernel's kill check requires a matching
+     uid or `CAP_KILL`. Root without `CAP_KILL` has no special rights over uid 1000 → `EPERM` → `PRINT_FATAL`
+     and `return 1` from `main`.
+  4. Reproduced both ways with throwaway containers of the same image and the same uid split: without `KILL`,
+     `docker stop` logs the FATAL; with `--cap-add KILL`, the signal is forwarded cleanly and nothing is logged.
+- **Root cause:** Dropping all capabilities also drops `CAP_KILL`, which is what lets root signal processes
+  owned by another uid.
+- **Solution:** Add `KILL` to the service's `cap_add` while keeping `cap_drop: [ALL]`.
+- **Verification:** Two throwaway containers of the same image (`setpriv` child as uid 1000 under tini), differing
+  only in `--cap-add KILL`: `docker stop` produced the exact FATAL line in the first and a clean stop in the second.
+- **Prevention:** When hardening with `cap_drop: ALL`, check every supervisor that runs as one uid and manages
+  children of another (tini, dumb-init, supervisord, runit): signal delivery is a capability, not a right of root.
+- **Resources:** https://github.com/krallin/tini/blob/master/src/tini.c (`wait_and_forward_signal`),
+  `man 7 capabilities` (`CAP_KILL`).
+
 ## 2026-12-18 - TLA-ts is a bounded model checker, not a linter
 
 - **When / trigger:** An objective asked to "check all the files" with TLA-ts in a workspace holding 1,622 TypeScript files across 9 projects.

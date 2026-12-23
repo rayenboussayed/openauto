@@ -54,6 +54,15 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
+- **`CAP_KILL` for the OpenCode container.** `cap_drop: [ALL]` stays, but `cap_add` now includes `KILL` so tini
+  (PID 1, running as root) can forward SIGTERM/SIGINT to the server's process group (running as `opencode`).
+  Without it every stop printed `[FATAL tini (1)] Unexpected error when forwarding signal: 'Operation not
+  permitted'` and the server was killed by the cgroup teardown instead of shutting down gracefully.
+  *(docker-compose.opencode.yml, LESSON.md)*
+- **Default log level for the OpenCode server.** The image CMD no longer passes `--log-level all`, so the
+  server runs at OpenCode's default level instead of writing every log record to the session volume (the
+  verbose log reached 32 MB). Pass `--log-level` in a compose `command:` override when debugging.
+  *(Dockerfile)*
 - **Remote installers verify checksums.** The Dockerfile now installs rustup from the official
   `rustup-init` binary with its published SHA-256, mise from the pinned GitHub release tarball with
   `SHASUMS256.txt`, SDKMAN from the pinned CLI release zip with a pinned SHA-256, and Maestro with a

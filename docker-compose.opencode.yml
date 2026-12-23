@@ -126,7 +126,7 @@ services:
       - "${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}/.gitconfig:/home/opencode/.gitconfig-host:ro"
       - ./opencode.jsonc:/etc/opencode/opencode.jsonc:ro
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
     security_opt:
       - no-new-privileges:true
     # ulimits:
