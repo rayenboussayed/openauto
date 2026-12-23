@@ -54,6 +54,18 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
+- **Autoheal is label-scoped instead of daemon-wide.** `AUTOHEAL_CONTAINER_LABEL` changed from `all` to
+  `autoheal`, and every stack service carries `labels: [autoheal=true]`. With `all`, autoheal also
+  restarted gateway-spawned MCP server containers: `mcp/n8n` is a stdio-only server whose image
+  healthcheck probes `http://127.0.0.1:3000/health`, which can never pass, so it was restarted every
+  ~70 s. Each restart broke the gateway's stdio handshake, left `/health` hanging, and the OpenCode
+  entrypoint then burned its whole 300 s MCP wait before the container healthcheck expired and autoheal
+  restarted it too - a self-sustaining loop. *(docker-compose.health.yml, docker-compose.opencode.yml,
+  docker-compose.n8n.yml, docker-compose.android.yml, docker-compose.ios.yml)*
+- **Healthcheck start budget widened.** `--start-period` went from 120 s to 420 s: the server cannot
+  listen before the MCP gateway is ready, and the entrypoint waits up to `MCP_WAIT_SECONDS=300` for it,
+  so the old 120 s + 3x60 s retries budget could expire before a cold start finished and autoheal would
+  restart a container that was merely still starting. *(Dockerfile)*
 - **`CAP_KILL` for the OpenCode container.** `cap_drop: [ALL]` stays, but `cap_add` now includes `KILL` so tini
   (PID 1, running as root) can forward SIGTERM/SIGINT to the server's process group (running as `opencode`).
   Without it every stop printed `[FATAL tini (1)] Unexpected error when forwarding signal: 'Operation not

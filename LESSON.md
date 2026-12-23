@@ -8,6 +8,51 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 > Learner-facing eLearning lessons use the LESSON.md format at https://lesson.md/LESSON.md.
 > Engineering lessons use the template in `AGENTS.md` under “Lesson entry template”.
 
+## 2026-12-23 - autoheal on ALL containers fights the MCP gateway
+
+- **When / trigger:** The OpenCode container kept flipping `unhealthy` and being restarted in a loop; the
+  MCP gateway's `/health` hung for minutes (`GET /health` timed out even from inside the gateway
+  container), and the entrypoint burned its full 300 s `MCP_WAIT_SECONDS` wait on every start.
+- **Why it matters:** The loop never converges: the whole stack restarts forever, startup takes 10+
+  minutes, and every restart kills in-flight work. It also looks like a "slow machine" problem, hiding
+  the real cause.
+- **What to solve:** Stop anything from restarting gateway-spawned MCP server containers, and make the
+  OpenCode healthcheck budget cover a legitimate cold start.
+- **Investigation:**
+  1. `docker logs opencode-docker-opencode-1` showed the entrypoint waiting on the MCP gateway; the
+     server (`opencode serve`) had not even been exec'd.
+  2. `curl http://mcp-gateway:8080/health` timed out from the opencode container; `wget` to
+     `127.0.0.1:8080/health` inside the gateway container also timed out. The gateway was alive at 0% CPU,
+     blocked.
+  3. Its log froze right after initialising the last servers; the gateway process tree showed an
+     attached `docker run ... mcp/n8n@sha256:...` still running.
+  4. The spawned `mcp/n8n` container's logs showed repeated
+     `Received SIGTERM, shutting down gracefully...`, and `docker logs opencode-docker-autoheal-1`
+     showed autoheal restarting it every ~70 s.
+  5. `docker inspect` on the child: image healthcheck is
+     `curl -f http://127.0.0.1:${PORT:-3000}/health`, but the server is a stdio MCP server
+     (`node dist/mcp/index.js`); nothing listens on 3000, so the check can never pass. The catalog is
+     embedded in the gateway binary and the image is digest-pinned, so the healthcheck cannot be
+     overridden from compose.
+  6. autoheal runs with `AUTOHEAL_CONTAINER_LABEL: all`, so it also watched those children; each restart
+     broke the gateway's stdio handshake.
+  7. The OpenCode healthcheck budget was `start-period 120 s + 3 x 60 s retries = 300 s`, exactly the
+     MCP wait - so the container was declared unhealthy just as the gateway wait was still legitimately
+     running, and autoheal restarted OpenCode too (seen in its log at 15:04:34).
+- **Root cause:** autoheal was scoped to *all* containers, including MCP gateway children whose image
+  healthchecks are invalid by design (stdio server, HTTP probe), and the healthcheck start budget was
+  smaller than the worst-case legitimate startup.
+- **Solution:** `AUTOHEAL_CONTAINER_LABEL: autoheal` plus `labels: [autoheal=true]` on every stack
+  service; `--start-period=420s` in the image HEALTHCHECK.
+- **Verification:** Throwaway autoheal instance with the new label setting next to two unhealthy dummy
+  containers: it restarted only the labeled one, while the old `all` instance restarted both. The
+  rebuilt image reports `StartPeriod: 420s`.
+- **Prevention:** Never point autoheal (or any health-driven supervisor) at containers you did not
+  create. Image healthchecks are part of an image's design, not a contract that every runtime mode can
+  satisfy; scope by label and check `docker inspect .Config.Healthcheck` before trusting one.
+- **Resources:** willfarrell/autoheal README (label semantics), `docker inspect .Config.Healthcheck`,
+  `docker-mcp gateway` logs.
+
 ## 2026-12-23 - cap_drop ALL breaks tini's signal forwarding across a uid boundary
 
 - **When / trigger:** Every stop of the OpenCode container printed

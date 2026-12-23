@@ -25,6 +25,7 @@ services:
       - "127.0.0.1:${MCP_GATEWAY_PORT:-8200}:8080"
     # mem_limit: 4g
     cap_drop: [ALL]
+    labels: [autoheal=true]
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -52,6 +53,7 @@ services:
       # minutes; the window must exceed it or opencode never starts.
       retries: 30
       start_period: 90s
+    labels: [autoheal=true]
     restart: unless-stopped
 
   opencode:
@@ -135,6 +137,7 @@ services:
     #     hard: 65536
     # pids_limit: 4096
     # mem_limit: 8g
+    labels: [autoheal=true]
     restart: unless-stopped
 
 secrets:

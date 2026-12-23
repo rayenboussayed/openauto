@@ -182,7 +182,7 @@ The first run downloads a few GB and can take a few minutes. When you see the se
 - **PostgreSQL** — n8n's database (workflows, credentials, executions). Internal only.
 - **SearXNG** — a private web-search backend for n8n. Internal only.
 - **Docker daemon (DinD)** — a private Docker daemon for the agent's builds and test containers. Not your host Docker.
-- **autoheal** — restarts any container whose healthcheck reports `unhealthy` (plain Docker never does). Internal only.
+- **autoheal** - restarts any container labeled `autoheal=true` whose healthcheck reports `unhealthy` (plain Docker never does). The label scoping matters: gateway-spawned MCP server containers have image healthchecks that can fail by design (e.g. `mcp/n8n` is stdio-only but probes an HTTP port), and restarting them mid-handshake hangs the gateway. Internal only.
 
 Sign in with username `opencode` and your password. If you didn't set one, OpenCode generates a new random password
 every start; find it with:

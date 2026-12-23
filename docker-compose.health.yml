@@ -3,17 +3,21 @@
 # exit; a container whose healthcheck reports `unhealthy` is never restarted
 # by the daemon itself. autoheal watches the host daemon and restarts them.
 #
-# It watches EVERY container on the daemon (AUTOHEAL_CONTAINER_LABEL: all),
-# so a single instance covers all stacks. It mounts the host Docker socket -
-# root-equivalent access, the same trust boundary as the MCP gateway's
-# control plane (see README security notes).
+# It watches every container carrying the `autoheal=true` label, so a single
+# instance covers all stacks. Do NOT use AUTOHEAL_CONTAINER_LABEL=all: the MCP
+# gateway spawns short-lived server containers (docker run, no compose labels)
+# whose image healthchecks can fail for reasons autoheal must not "fix" - e.g.
+# mcp/n8n is a stdio server whose image healthcheck probes an HTTP port that
+# never listens - and restarting them mid-handshake hangs the gateway startup.
+# It mounts the host Docker socket - root-equivalent access, the same trust
+# boundary as the MCP gateway's control plane (see README security notes).
 name: opencode-docker
 
 services:
   autoheal:
     image: willfarrell/autoheal
     environment:
-      AUTOHEAL_CONTAINER_LABEL: all
+      AUTOHEAL_CONTAINER_LABEL: autoheal
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     cap_drop: [ALL]
